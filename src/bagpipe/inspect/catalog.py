@@ -19,6 +19,7 @@ MAX_OVERVIEW = 1000
 
 
 MAX_MEDIA = 5000
+SNAPSHOT_DIR = "_inspect"  # written by `bagpipe publish`; its images are not media
 
 
 def walk(d: Path, depth: int):
@@ -36,7 +37,7 @@ def walk(d: Path, depth: int):
             except OSError:
                 continue
             for e in entries:
-                if e.name.startswith("."):
+                if e.name.startswith(".") or e.name == SNAPSHOT_DIR:
                     continue
                 try:
                     if e.is_dir():

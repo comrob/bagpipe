@@ -68,12 +68,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error(HTTPStatus.NOT_FOUND, meta.get("error", "no thumbnail"))
                 return self._file(MEDIA_DIR / meta["thumb"], "image/jpeg", cache=True)
             if url.path == "/media":
-                f = self._resolve(q.get("path", ""))
+                f = orig = self._resolve(q.get("path", ""))
                 if q.get("proxy") == "1" and proxy(f):
                     f = proxy(f)
                 if not f.is_file() or not (kind(f.name) or f.suffix.lower() == ".lrv"):
                     raise FileNotFoundError(q.get("path", ""))
-                return self._stream(f)
+                name = None
+                if q.get("download") == "1":  # save as a file; the GoPro .LRV is an MP4
+                    name = f"{orig.stem}_lowres.mp4" if f != orig else orig.name
+                return self._stream(f, name)
             if url.path == "/api/message":
                 bag = self._bag(q.get("path", ""))
                 return self._json(render(bag, q.get("topic", ""), float(q.get("at", 0))))
@@ -198,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
         result.update(path="" if d == self.root else str(d.relative_to(self.root)), truncated=truncated)
         return result
 
-    def _stream(self, path: Path):
+    def _stream(self, path: Path, download_as: str = None):
         """A file with HTTP range support, so videos can be played and seeked."""
         import mimetypes
 
@@ -219,6 +222,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", ctype)
         self.send_header("Accept-Ranges", "bytes")
+        if download_as:
+            from urllib.parse import quote
+            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(download_as)}")
         self.send_header("Content-Length", str(end - start + 1))
         self.end_headers()
         with open(path, "rb") as f:

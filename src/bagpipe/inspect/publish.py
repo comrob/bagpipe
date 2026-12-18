@@ -150,6 +150,10 @@ def publish(root: Path, out: Path, depth: int = 3, inspect_missing: bool = True,
     for m in ov["media"]:
         if "thumb" in m and not (data_dir / "img" / "media" / m["thumb"]).exists():
             shutil.copyfile(MEDIA_DIR / m["thumb"], data_dir / "img" / "media" / m["thumb"])
+    thumbs = {m["thumb"] for m in ov["media"] if "thumb" in m}
+    for stale in (data_dir / "img" / "media").iterdir():
+        if stale.name not in thumbs:
+            stale.unlink()
     ov["media_base"] = os.path.relpath(root, out)
     ov.update(topic_groups=groups.load(), root=str(root), generated=time.strftime("%Y-%m-%d %H:%M %Z"), version=__version__, step=1.0,
               refresh_cmd=_refresh_cmd(root, out))

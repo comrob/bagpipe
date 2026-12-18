@@ -156,6 +156,9 @@
   .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff; }
   .lightbox video, .lightbox img { max-width: 92vw; max-height: 82vh; background: #000; }
   .lightbox a { color: #93c5fd; }
+  .lightbox .mactions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .lightbox .mactions button, .lightbox .mactions .btn { background: #1f2937; color: #fff; border: 1px solid #4b5563; border-radius: 6px; padding: 4px 10px; font-size: 13px; cursor: pointer; text-decoration: none; }
+  .lightbox .mactions button:hover, .lightbox .mactions .btn:hover { background: #374151; }
   .lightbox .x { position: absolute; top: 12px; right: 18px; font-size: 26px; cursor: pointer; background: none; border: none; color: #fff; }
   #groupsEd { border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   #groupsEd .chips { margin: 6px 0; }
@@ -370,7 +373,7 @@ function readState() {
   const h = new URLSearchParams(location.hash.slice(1));
   const list = (k) => (h.get(k) ? h.get(k).split("|").filter(Boolean) : []);
   return {
-    dir: h.get("dir") || "", bag: h.get("bag") || null, topic: h.get("topic") || null,
+    dir: h.get("dir") || "", bag: h.get("bag") || null, topic: h.get("topic") || null, play: h.get("play") || null,
     at: h.has("at") ? parseFloat(h.get("at")) : null, step: parseFloat(h.get("step") || "1"),
     f: { s: list("s"), light: list("light"), t: list("t"), x: list("x"), type: list("type"), tm: h.get("tm") || "any",
          sel: list("sel"), only: h.get("only") || "", media: h.get("media") || "all",
@@ -389,6 +392,7 @@ function hashOf(st) {
   if (st.bag && st.topic) h.set("topic", st.topic);
   if (st.bag && st.topic && st.at != null) h.set("at", (+st.at).toFixed(2));
   if (st.step && st.step !== 1) h.set("step", st.step);
+  if (st.play) h.set("play", st.play);
   return "#" + h.toString().replace(/%2F/g, "/").replace(/%7C/g, "|");
 }
 let S = readState();
@@ -413,10 +417,12 @@ document.addEventListener("click", (e) => {
 
 let cfg = { root: "", steps: [1] };
 let rendered = null, enteredFrom = null;
+const withoutPlay = (h) => { const p = new URLSearchParams(h.slice(1)); p.delete("play"); return "#" + p.toString(); };
 async function render() {
-  if (rendered === location.hash) return;
+  const base = withoutPlay(location.hash);
+  if (rendered === base) { S = readState(); syncMedia(); return; }
   const prevHash = rendered, prevBag = S.bag;
-  rendered = location.hash;
+  rendered = base;
   S = readState();
   if (S.bag && !prevBag && prevHash != null) enteredFrom = prevHash;
   if (!S.bag) enteredFrom = null;
@@ -831,6 +837,7 @@ function applyFilters() {
   }));
   renderAgg(res);
   renderMedia();
+  syncMedia();
   drawFinderMap(res);
 }
 
@@ -861,20 +868,57 @@ function renderMedia() {
       <div class="cap"><b>${esc(m.name)}</b><br><span class="note">${esc(recFolder({ path: m.path, name: "" }, F.data.path) || ".")} · ${bytes(m.size)} · ${day(m)}</span></div></div>`;
   }).join("") + (list.length > shown.length ? `<div class="pad"><button id="moreMedia">Show all ${list.length}</button></div>` : "");
   if ($("#moreMedia")) $("#moreMedia").onclick = () => { mediaLimit = 1e9; renderMedia(); };
-  $$("#mgrid .mtile").forEach((el) => (el.onclick = () => openMedia(shown[+el.dataset.i])));
+  $$("#mgrid .mtile").forEach((el) => (el.onclick = () => {
+    history.pushState({ media: 1 }, "", hashOf({ ...S, play: shown[+el.dataset.i].path }));
+    render();
+  }));
+}
+// The viewer follows the URL's `play`, so a video has its own link and Back closes it.
+function syncMedia() {
+  const box = $(".lightbox");
+  if (box && box.dataset.path === S.play) return;
+  if (box) box.close();
+  const m = S.play && !S.bag && (F?.data?.media || []).find((x) => x.path === S.play);
+  if (m) openMedia(m);
+}
+function closeMedia() {
+  if (history.state && history.state.media) history.back();
+  else { history.replaceState(null, "", hashOf({ ...S, play: null })); render(); }
 }
 function openMedia(m) {
   const box = document.createElement("div");
   box.className = "lightbox";
+  box.dataset.path = m.path;
   const full = mediaUrl(m, false), play = mediaUrl(m, true);
+  const low = m.proxy ? m.path.replace(/[^/]*$/, m.proxy) : null;
+  const lowName = m.name.replace(/\.[^.]*$/, "") + "_lowres.mp4";
+  const save = !low ? "" : STATIC
+    ? `<a class="btn" href="${esc(play)}" download="${esc(lowName)}" title="If the browser opens it instead, right-click → Save as">⬇ Save low-res copy</a>`
+    : `<a class="btn" href="${esc(mediaUrl(m, true))}&download=1" title="Download the camera's low-resolution copy (${esc(m.proxy)})">⬇ Save low-res copy</a>`;
   box.innerHTML = `<button class="x" title="Close (Esc)">×</button>
     ${m.kind === "video" ? `<video controls autoplay src="${esc(play)}"></video>` : `<img src="${esc(full)}">`}
     <div>${esc(m.path)} · ${bytes(m.size)}${m.duration ? " · " + dur(m.duration) : ""}${m.width ? ` · ${m.width}×${m.height}` : ""}${m.codec ? " · " + esc(m.codec) : ""}</div>
     <div class="note" style="color:#d1d5db">${m.proxy ? "Playing the camera’s low-resolution copy (" + esc(m.proxy) + "). " : ""}<a href="${esc(full)}" target="_blank" rel="noopener">Open the original file</a>
-      ${m.kind === "video" && m.codec === "hevc" && !m.proxy ? " · HEVC video: your browser may not play it; open the original in a video player." : ""}</div>`;
-  const close = () => { box.remove(); document.removeEventListener("keydown", key); };
-  const key = (e) => { if (e.key === "Escape") close(); };
-  box.onclick = (e) => { if (e.target === box || e.target.classList.contains("x")) close(); };
+      ${m.kind === "video" && m.codec === "hevc" && !m.proxy ? " · HEVC video: your browser may not play it; open the original in a video player." : ""}</div>
+    <div class="mactions">
+      <button data-a="link" title="A link that opens this ${m.kind}; works for anyone with the share mounted at the same path">🔗 Copy link</button>
+      <button data-a="path" title="${esc(absPath(m.path))}">📋 Copy path</button>
+      ${save}
+      ${low ? `<button data-a="lowpath" title="${esc(absPath(low))}">📋 Copy low-res path</button>` : ""}
+    </div>`;
+  box.close = () => { box.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") closeMedia(); };
+  box.onclick = (e) => {
+    const a = e.target.closest("[data-a]");
+    if (a) {
+      e.stopPropagation();
+      if (a.dataset.a === "link") copyText(location.href, "Link copied");
+      if (a.dataset.a === "path") copyText(absPath(m.path), "Path copied");
+      if (a.dataset.a === "lowpath") copyText(absPath(low), "Low-res path copied");
+      return;
+    }
+    if (e.target === box || e.target.classList.contains("x")) closeMedia();
+  };
   document.addEventListener("keydown", key);
   document.body.appendChild(box);
 }
