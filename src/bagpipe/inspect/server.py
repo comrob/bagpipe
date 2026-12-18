@@ -77,6 +77,17 @@ class Handler(BaseHTTPRequestHandler):
                 if q.get("download") == "1":  # save as a file; the GoPro .LRV is an MP4
                     name = f"{orig.stem}_lowres.mp4" if f != orig else orig.name
                 return self._stream(f, name)
+            if url.path in ("/api/export", "/export"):  # a shareable .mp4 of a video
+                from . import video
+                f = self._resolve(q.get("path", ""))
+                if not f.is_file() or kind(f.name) != "video":
+                    raise FileNotFoundError(q.get("path", ""))
+                if url.path == "/api/export":
+                    return self._json(video.job(f))
+                out = video.export_file(f)
+                if out is None:
+                    return self._error(HTTPStatus.NOT_FOUND, "not exported yet")
+                return self._stream(out, video.out_name(f))
             if url.path == "/api/message":
                 bag = self._bag(q.get("path", ""))
                 return self._json(render(bag, q.get("topic", ""), float(q.get("at", 0))))

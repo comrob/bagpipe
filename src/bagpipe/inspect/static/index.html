@@ -881,6 +881,31 @@ function syncMedia() {
   const m = S.play && !S.bag && (F?.data?.media || []).find((x) => x.path === S.play);
   if (m) openMedia(m);
 }
+const shq = (s) => (/^[\w@%+=:,./~-]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'");
+// Ask the server for the shareable .mp4, show its progress on the button, then download it.
+async function exportVideo(m, btn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const label = btn.textContent, q = "?path=" + encodeURIComponent(m.path);
+  try {
+    for (;;) {
+      const j = await api("/api/export" + q);
+      if (j.state === "error") throw new Error(j.error);
+      if (j.state === "done") {
+        btn.textContent = `✓ ${bytes(j.size)}${j.size > 2e9 ? " (over Telegram's 2 GB)" : ""}`;
+        const a = document.createElement("a");
+        a.href = "/export" + q; a.download = j.name; document.body.appendChild(a); a.click(); a.remove();
+        break;
+      }
+      btn.textContent = `⏳ Preparing MP4… ${Math.round(j.progress * 100)}%`;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  } catch (e) {
+    btn.textContent = "⚠ " + e.message.slice(0, 80);
+    setTimeout(() => { btn.textContent = label; }, 6000);
+  }
+  btn.disabled = false;
+}
 function closeMedia() {
   if (history.state && history.state.media) history.back();
   else { history.replaceState(null, "", hashOf({ ...S, play: null })); render(); }
@@ -892,9 +917,11 @@ function openMedia(m) {
   const full = mediaUrl(m, false), play = mediaUrl(m, true);
   const low = m.proxy ? m.path.replace(/[^/]*$/, m.proxy) : null;
   const lowName = m.name.replace(/\.[^.]*$/, "") + "_lowres.mp4";
-  const save = !low ? "" : STATIC
-    ? `<a class="btn" href="${esc(play)}" download="${esc(lowName)}" title="If the browser opens it instead, right-click → Save as">⬇ Save low-res copy</a>`
-    : `<a class="btn" href="${esc(mediaUrl(m, true))}&download=1" title="Download the camera's low-resolution copy (${esc(m.proxy)})">⬇ Save low-res copy</a>`;
+  // A shareable .mp4 (H.264, plays in messengers): made by the server, or by `bagpipe video` for a snapshot.
+  const cmd = `bagpipe video ${shq(absPath(m.path))} -o ${shq("~/Downloads/" + (low ? lowName : m.name.replace(/\.[^.]*$/, "") + ".mp4"))}`.replace("'~/Downloads/", "~/Downloads/'");
+  const save = m.kind !== "video" ? "" : STATIC
+    ? `<button data-a="cmd" title="${esc(cmd)}">📋 Copy command to save as MP4</button>`
+    : `<button data-a="export" title="An H.264 .mp4 that plays in Telegram, browsers and players${low ? "; made from the camera's low-resolution copy in seconds" : "; converted to 720p, which can take a while for long videos"}">⬇ Save as MP4${low ? " (low-res)" : ""}</button>`;
   box.innerHTML = `<button class="x" title="Close (Esc)">×</button>
     ${m.kind === "video" ? `<video controls autoplay src="${esc(play)}"></video>` : `<img src="${esc(full)}">`}
     <div>${esc(m.path)} · ${bytes(m.size)}${m.duration ? " · " + dur(m.duration) : ""}${m.width ? ` · ${m.width}×${m.height}` : ""}${m.codec ? " · " + esc(m.codec) : ""}</div>
@@ -915,6 +942,8 @@ function openMedia(m) {
       if (a.dataset.a === "link") copyText(location.href, "Link copied");
       if (a.dataset.a === "path") copyText(absPath(m.path), "Path copied");
       if (a.dataset.a === "lowpath") copyText(absPath(low), "Low-res path copied");
+      if (a.dataset.a === "cmd") copyText(cmd, "Command copied: run it in a terminal");
+      if (a.dataset.a === "export") exportVideo(m, a);
       return;
     }
     if (e.target === box || e.target.classList.contains("x")) closeMedia();

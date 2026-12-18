@@ -217,8 +217,10 @@ bagpipe serve --root /path/to/datasets        # then open http://127.0.0.1:8765
   patterns (by default `/lili/*`) are listed after them. The page edits the
   patterns, which are stored in `~/.config/bagpipe/topic_groups.json`.
 * **Media.** Videos and photos next to the recordings (e.g. GoPro or screencast
-  folders) are listed with thumbnails and play in the page. Thumbnails need
-  `ffmpeg`.
+  folders) are listed with thumbnails and play in the page. Each one has a link
+  of its own and buttons to copy its path, and "Save as MP4" downloads an H.264
+  .mp4 that plays in messengers like Telegram (see `bagpipe video` below).
+  Thumbnails and MP4s need `ffmpeg`.
 
 The server only lists folders and reads indexes under `--root`, never writes
 there, and refuses paths outside it. It listens on 127.0.0.1 by default; use
@@ -241,6 +243,15 @@ banner with the snapshot's date and the exact command that regenerates it.
 The snapshot cannot scrub through a topic or play videos, only show the stored
 camera frames and thumbnails; its links and paths work for whoever has the
 share mounted at the same path.
+
+`bagpipe video` makes such a shareable .mp4 from the command line; the static
+snapshot offers this command instead of the download, since it cannot convert:
+
+```bash
+bagpipe video /path/to/GX010219.MP4            # ./GX010219_lowres.mp4, from GoPro's .LRV, in seconds
+bagpipe video /path/to/GX010219.MP4 --full     # converts the original to 720p instead
+bagpipe video /path/to/drone.MP4 -o drone.mp4  # anything not H.264 is converted to 720p
+```
 
 ### Staying up to date
 

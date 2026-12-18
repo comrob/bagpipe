@@ -58,7 +58,7 @@ _bagpipe() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if (( COMP_CWORD == 1 )); then
-        COMPREPLY=( $(compgen -W "convert extract inspect serve publish plugins shell info update help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "convert extract inspect serve publish video plugins shell info update help" -- "$cur") )
         return
     fi
 
@@ -95,6 +95,13 @@ _bagpipe() {
                 COMPREPLY=( $(compgen -d -- "$cur") ); compopt -o filenames 2>/dev/null
             else
                 COMPREPLY=( $(compgen -W "--out --depth --only-inspected --jobs --help" -- "$cur") )
+            fi
+            ;;
+        video)
+            if [[ "$cur" == -* ]]; then
+                COMPREPLY=( $(compgen -W "--out --full --help" -- "$cur") )
+            else
+                COMPREPLY=( $(compgen -f -- "$cur") ); compopt -o filenames 2>/dev/null
             fi
             ;;
         shell)

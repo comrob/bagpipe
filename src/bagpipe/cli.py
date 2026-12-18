@@ -15,6 +15,7 @@ COMMANDS = {
     "inspect": ("bagpipe.inspect.cli", "Summarize a .mcap: topics, rates, sizes, gaps, GPS track"),
     "serve": ("bagpipe.inspect.server", "Web page for browsing and inspecting recordings"),
     "publish": ("bagpipe.inspect.publish", "Write the inspection page as a static snapshot into a folder"),
+    "video": ("bagpipe.inspect.video", "Make a shareable H.264 .mp4 of a video (GoPro: its low-res copy)"),
 }
 
 

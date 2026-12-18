@@ -32,6 +32,7 @@ ${BP_BOLD}Commands:${BP_OFF}
   inspect <bag.mcap>       Topics, rates, sizes, gaps and GPS track, from the index only
   serve [--root DIR]       Web page for browsing and inspecting recordings
   publish <folder>         Write that page as a static snapshot into the folder
+  video <file> [-o out]    Make a shareable H.264 .mp4 of a video (e.g. for Telegram)
   plugins                  List available plugins and their configuration
   shell                    Open a shell in the container, in the current directory
   info                     Show version, paths, image and update status
@@ -87,6 +88,7 @@ main() {
         inspect)        bp_cmd_inspect "$@" || status=$? ;;
         serve)          bp_cmd_serve "$@" || status=$? ;;
         publish)        bp_run_bagpipe publish "$@" || status=$? ;;
+        video)          bp_run_bagpipe video "$@" || status=$? ;;
         plugins)        bp_cmd_plugins "$@" || status=$? ;;
         shell)          bp_cmd_shell "$@" || status=$? ;;
         info)           bp_cmd_info "$@" || status=$? ;;
