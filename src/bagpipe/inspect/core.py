@@ -30,6 +30,20 @@ from ..mcap_io.sources import decompress
 # Bump when the result layout changes, so cached results are recomputed
 RESULT_VERSION = 1
 NAVSATFIX = {"sensor_msgs/msg/NavSatFix"}
+# NavSatFix topics that are not a receiver's position (e.g. a SLAM or localization
+# stack republishing its estimate as a fix); they are left out of the GPS tracks.
+GPS_EXCLUDE = ("/liorf/", "/lili/")
+
+
+def gps_track_topic(topic: str) -> bool:
+    return not topic.startswith(GPS_EXCLUDE)
+
+
+def drop_excluded_gps(result: dict) -> dict:
+    """Remove excluded topics from a result's GPS tracks (also for results cached before)."""
+    if result.get("gps"):
+        result["gps"] = [g for g in result["gps"] if gps_track_topic(g["topic"])]
+    return result
 MESSAGE_HEADER_SIZE = MSG_HEADER.size  # opcode, length, channel, sequence, log time, publish time
 
 
@@ -110,6 +124,7 @@ def inspect_mcap(path, step: float = 1.0, bins: int = 240, size_samples: int = 4
                    if summary.schemas.get(c.schema_id) is not None
                    and summary.schemas[c.schema_id].name in NAVSATFIX
                    and c.message_encoding == "cdr"
+                   and gps_track_topic(c.topic)
                    and st.channel_message_counts.get(c.id, 0) >= 2]
             t_gps = time.time() - t
     finally:

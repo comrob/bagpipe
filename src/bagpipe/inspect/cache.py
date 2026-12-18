@@ -5,7 +5,7 @@ import os
 import threading
 from pathlib import Path
 
-from .core import RESULT_VERSION, inspect_mcap
+from .core import RESULT_VERSION, drop_excluded_gps, inspect_mcap
 
 CACHE_DIR = Path(os.environ.get("BAGPIPE_CACHE", Path.home() / ".cache" / "bagpipe")) / "inspect"
 _locks: dict = {}
@@ -22,7 +22,7 @@ def cached(path: Path, step: float):
     """The cached result, or None."""
     f = CACHE_DIR / f"{cache_key(path, step)}.json"
     try:
-        return json.loads(f.read_text())
+        return drop_excluded_gps(json.loads(f.read_text()))
     except (OSError, ValueError):
         return None
 
