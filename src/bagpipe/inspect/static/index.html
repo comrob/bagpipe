@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bagpipe – recordings</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #fff; --line: #e2e5ea; --text: #1c2228; --muted: #69727d;
+    --accent: #2563eb; --accent-bg: #e8effd; --gap: #dc2626; --ok: #16a34a; --hover: #f0f4fc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); display: flex; height: 100vh; overflow: hidden; }
+  a { color: var(--accent); text-decoration: none; }
+  code { font-size: 12px; }
+  aside { width: 290px; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  aside header { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+  aside h1 { margin: 0 0 6px; font-size: 15px; }
+  .crumbs { font-size: 12px; color: var(--muted); word-break: break-all; }
+  #list { overflow: auto; flex: 1; padding: 4px 0; }
+  .item { padding: 5px 14px; display: flex; gap: 8px; align-items: baseline; color: var(--text); }
+  .item:hover { background: var(--hover); }
+  .item.sel { background: var(--accent-bg); }
+  .item .name { flex: 1; word-break: break-all; }
+  .item .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .cnt.ok { color: var(--ok); } .cnt.part { color: #b45309; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  main { flex: 1; overflow: auto; min-width: 0; }
+  .view { padding: 14px 20px 40px; }
+  .empty { color: var(--muted); margin-top: 20vh; text-align: center; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .toolbar h2 { margin: 0; font-size: 17px; word-break: break-all; }
+  .grow { flex: 1; }
+  select, input, button { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: inherit; }
+  input[type=number] { width: 70px; }
+  button, .btn { cursor: pointer; display: inline-block; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text); }
+  button:hover, .btn:hover { background: var(--hover); }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.mini { padding: 0 6px; font-size: 12px; color: var(--muted); }
+  .back { font-weight: 600; }
+  .note { color: var(--muted); font-size: 12px; }
+  .err { color: var(--gap); padding: 12px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; }
+  section > h3 { margin: 0; padding: 10px 12px; font-size: 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .pad { padding: 10px 12px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  .stat b { display: block; font-size: 15px; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .pathline { display: flex; gap: 8px; align-items: center; margin: -6px 0 10px; }
+.pathline code { user-select: all; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font-size: 12px; overflow-wrap: anywhere; cursor: text; }
+.pathline button { padding: 2px 8px; font-size: 12px; }
+.staticbanner { background: #fff7d6; border: 1px solid #e8c95a; color: #5a4600; border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; font-size: 13px; }
+.staticbanner code { background: #fff; border: 1px solid #e8d690; border-radius: 3px; padding: 1px 5px; user-select: all; }
+.staticbanner button { padding: 0 6px; font-size: 12px; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; z-index: 9999; }
+
+  /* finder */
+  .finder { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .searchbox { position: relative; }
+  .searchbox input { width: 100%; padding: 8px 12px; font-size: 15px; border-radius: 8px; }
+  .sugg { position: absolute; z-index: 1000; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 380px; overflow: auto; }
+  .sugg .grp { padding: 6px 12px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .sugg .opt { padding: 5px 12px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  .sugg .opt.act, .sugg .opt:hover { background: var(--accent-bg); }
+  .sugg .opt.other { opacity: .7; }
+  .sugg .opt .n { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .facet { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .facet .lbl { color: var(--muted); font-size: 12px; width: 62px; }
+  .facet button { border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+  .facet button .n { opacity: .65; font-size: 12px; margin-left: 4px; }
+  .facet button:disabled { opacity: .4; cursor: default; }
+  .ranges { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .ranges label { display: flex; gap: 6px; align-items: center; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 26px; }
+  .chip { display: inline-flex; gap: 4px; align-items: center; background: var(--accent-bg); color: #1e3a8a; border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 13px; }
+  .chip.neg { background: #fde8e8; color: #7f1d1d; }
+  .chip button { border: none; background: transparent; padding: 0 6px; font-size: 14px; line-height: 1; color: inherit; }
+  .chip button:hover { background: rgba(0,0,0,.08); }
+  .seg { display: inline-flex; align-items: center; gap: 0; font-size: 12px; color: var(--muted); }
+  .seg button { border-radius: 0; padding: 2px 8px; font-size: 12px; }
+  .seg button:first-of-type { border-radius: 6px 0 0 6px; margin-left: 6px; }
+  .seg button:last-of-type { border-radius: 0 6px 6px 0; border-left: none; }
+  .resbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0 10px; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 42%); gap: 14px; align-items: start; }
+  .split .mapcol { position: sticky; top: 10px; }
+  #fmap { height: calc(100vh - 40px); max-height: 760px; border-radius: 10px; border: 1px solid var(--line); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; color: var(--text); display: flex; flex-direction: column; }
+  .card:hover, .card.hl { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+  .card.dim { opacity: .55; }
+  .thumbs { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr 1fr; gap: 2px; height: 150px; background: #1f2937; }
+  .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
+  .thumbs img:first-child { grid-row: 1 / 4; }
+  .thumbs.n1 img:first-child { grid-column: 1 / 3; }
+  .thumbs .none { grid-column: 1 / 3; grid-row: 1 / 4; color: #9ca3af; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .card .body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .card .title { font-weight: 600; font-family: ui-monospace, monospace; font-size: 12.5px; word-break: break-all; }
+  .card .sub { color: var(--muted); font-size: 12px; }
+  .facts { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
+  .badges { display: flex; gap: 4px; flex-wrap: wrap; }
+  .badge { font-size: 10.5px; font-weight: 600; letter-spacing: .03em; padding: 1px 6px; border-radius: 4px; background: #eef0f3; color: #374151; }
+  .badge.match { background: #dcfce7; color: #14532d; }
+  .tchip { display: inline-block; font-family: ui-monospace, monospace; font-size: 11px; background: #ecfdf5; color: #065f46; border-radius: 4px; padding: 1px 5px; margin: 1px 2px 1px 0; }
+
+  /* tables */
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #fafbfc; cursor: pointer; user-select: none; font-weight: 600; z-index: 1; }
+  .tl, th.tl { text-align: left; }
+  td.mono { font-family: ui-monospace, monospace; font-size: 12px; }
+  td.type { color: var(--muted); max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+  tr.click { cursor: pointer; }
+  tr.click:hover td { background: var(--hover); }
+  tr.sel td { background: var(--accent-bg) !important; }
+  tr.other td.mono { color: #4b5563; }
+  tr.grp td { background: #f3f4f6; font-size: 12.5px; cursor: pointer; }
+  .gapwarn { color: var(--gap); font-weight: 600; }
+
+  /* recording */
+  .cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; padding: 10px 12px; }
+  .cam { cursor: pointer; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: #111827; }
+  .cam:hover, .cam.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+  .cam img { width: 100%; height: 110px; object-fit: cover; display: block; }
+  .cam div { font-family: ui-monospace, monospace; font-size: 11px; padding: 3px 6px; background: #fff; word-break: break-all; }
+  .rsplit { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  #rmap { height: 470px; border-radius: 0 0 10px 10px; }
+  .gpsrow { display: flex; gap: 12px; flex-wrap: wrap; padding: 6px 12px; font-size: 12.5px; border-bottom: 1px solid var(--line); }
+  .gpsrow label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+  .gpsrow .mono { font-family: ui-monospace, monospace; }
+  .swatch { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .legend { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+  #panel .tp-head { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  #panel .tp-head .mono { font-family: ui-monospace, monospace; font-weight: 600; word-break: break-all; }
+  #timeline { width: 100%; height: 64px; display: block; cursor: crosshair; }
+  .pv { padding: 10px 12px; }
+  .pv img { max-width: 100%; border-radius: 6px; display: block; background: #111; }
+  .pv pre { max-height: 380px; overflow: auto; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 12px; margin: 0; }
+  .pvbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .card { position: relative; }
+  .card.picked { border-color: var(--ok); box-shadow: 0 0 0 2px #bbf7d0; }
+  .pick { position: absolute; top: 6px; left: 6px; z-index: 2; background: rgba(255,255,255,.92); border-radius: 6px; padding: 2px 6px; font-size: 12px; display: flex; gap: 4px; align-items: center; cursor: pointer; }
+  .pick input { margin: 0; cursor: pointer; }
+  #selbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; padding: 10px 12px; }
+  .mtile { cursor: pointer; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
+  .mtile:hover { border-color: var(--accent); }
+  .mtile .im { height: 100px; background: #1f2937 center / cover no-repeat; position: relative; }
+  .mtile .im span { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; padding: 0 4px; border-radius: 3px; }
+  .mtile .cap { padding: 3px 6px; font-size: 11.5px; }
+  .mtile .cap b { font-family: ui-monospace, monospace; font-weight: 500; word-break: break-all; }
+  .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff; }
+  .lightbox video, .lightbox img { max-width: 92vw; max-height: 82vh; background: #000; }
+  .lightbox a { color: #93c5fd; }
+  .lightbox .x { position: absolute; top: 12px; right: 18px; font-size: 26px; cursor: pointer; background: none; border: none; color: #fff; }
+  #groupsEd { border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  #groupsEd .chips { margin: 6px 0; }
+  @media (max-width: 1100px) { .split, .rsplit, #groupsEd { grid-template-columns: 1fr; } .split .mapcol { position: static; } #fmap { height: 420px; } }
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1>bagpipe recordings</h1>
+    <div class="crumbs" id="crumbs"></div>
+  </header>
+  <div id="list"></div>
+</aside>
+<main id="main">
+  <div id="staticBanner" class="staticbanner" hidden></div>
+  <div class="view" id="finderView" hidden></div>
+  <div class="view" id="recView" hidden></div>
+  <div class="view" id="msgView"></div>
+</main>
+
+<script>
+"use strict";
+/* ======================================================================
+   Helpers
+   ====================================================================== */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (n) => Number(n).toLocaleString("en-US");
+function bytes(n) {
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+  return (i ? n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0) : n) + " " + u[i];
+}
+function dur(s) {
+  if (s == null) return "–";
+  if (s < 60) return s.toFixed(1) + " s";
+  s = Math.round(s);   // round first, so 899.6 s reads 15 min 0 s, not 14 min 60 s
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return (h ? h + " h " : "") + m + " min" + (h ? "" : " " + r + " s");
+}
+const clock = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
+const km = (m) => (m >= 1000 ? (m / 1000).toFixed(2) + " km" : Math.round(m) + " m");
+const utc = (ns) => new Date(ns / 1e6).toISOString().replace("T", " ").slice(0, 16);
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); return; } catch {}
+  // Plain http on another host has no clipboard API: fall back to a selected text area.
+  const ta = document.createElement("textarea"); ta.value = text;
+  ta.style.cssText = "position:fixed;left:-9999px"; document.body.appendChild(ta); ta.select();
+  const ok = document.execCommand("copy"); ta.remove();
+  if (ok) toast(msg); else prompt("Copy:", text);
+}
+function copyLink() { return copyText(location.href, "Link copied"); }
+// Absolute path of a recording, as it is on the machine that has the share mounted.
+function absPath(rel) { return rel ? cfg.root.replace(/\/+$/, "") + "/" + rel : cfg.root; }
+function copyPaths(rels) {
+  const n = rels.length;
+  return copyText(rels.map(absPath).join("\n"), n === 1 ? "Path copied" : `${n} paths copied, one per line`);
+}
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+function satMap(el) {
+  const m = L.map(el, { preferCanvas: true });
+  L.tileLayer(ESRI, { maxZoom: 21, maxNativeZoom: 19, attribution: "Imagery © Esri, Maxar, Earthstar Geographics" }).addTo(m);
+  L.control.scale({ imperial: false }).addTo(m);
+  return m;
+}
+const STATUS = { "-1": ["no fix", "#9ca3af"], "0": ["fix", "#f59e0b"], "1": ["SBAS", "#eab308"], "2": ["RTK", "#16a34a"] };
+const COLORS = ["#2563eb", "#db2777", "#7c3aed", "#0891b2", "#ea580c", "#65a30d", "#b45309", "#4f46e5"];
+const SENSOR_SHORT = { camera: "CAM", thermal: "THERMAL", multispectral: "MULTISPEC", depth: "DEPTH", lidar: "LIDAR", radar: "RADAR", gnss: "GNSS", rtk: "RTK", imu: "IMU", odometry: "ODOM", audio: "AUDIO" };
+
+/* Sun elevation (degrees) for a time and place: the usual low-precision solar
+   position (~0.5° accuracy), enough to tell day from dusk from night. */
+function sunElevation(ms, lat, lon) {
+  const rad = Math.PI / 180, d = ms / 86400000 + 2440587.5 - 2451545.0;
+  const g = (357.529 + 0.98560028 * d) * rad;
+  const q = 280.459 + 0.98564736 * d;
+  const Lr = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad;
+  const e = (23.439 - 0.00000036 * d) * rad;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(Lr), Math.cos(Lr));
+  const dec = Math.asin(Math.sin(e) * Math.sin(Lr));
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
+  const ha = (gmst * 15 + lon) * rad - ra;
+  return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha)) / rad;
+}
+const LIGHT = [
+  ["day", "☀ Daylight", (e) => e >= 6],
+  ["low", "🌅 Low sun", (e) => e >= 0 && e < 6],
+  ["twilight", "🌆 Twilight", (e) => e >= -6 && e < 0],
+  ["dark", "🌙 Dark", (e) => e < -6],
+];
+const lightOf = (e) => (e == null ? null : LIGHT.find(([, , f]) => f(e))[0]);
+
+/* ======================================================================
+   Data access: the bagpipe server, or a static snapshot (bagpipe publish)
+   ====================================================================== */
+const STATIC = window.BAGPIPE_STATIC || null;
+const IMG = STATIC ? "_inspect/img/" : "/img/";
+const staticWaiting = {};
+window.BAGPIPE_STATIC_LOADED = (key, data) => { (staticWaiting[key] || []).forEach((f) => f(data)); delete staticWaiting[key]; };
+function staticRecording(key) {
+  // Pages opened from disk may not fetch files, but they may load scripts.
+  return new Promise((resolve, reject) => {
+    (staticWaiting[key] = staticWaiting[key] || []).push(resolve);
+    const el = document.createElement("script");
+    el.src = `_inspect/r/${key}.js`;
+    el.onerror = () => reject(new Error("details of this recording are missing from the snapshot"));
+    el.onload = () => el.remove();
+    document.head.appendChild(el);
+  });
+}
+const under = (dir) => (x) => !dir || x.path.startsWith(dir + "/");
+async function staticApi(path) {
+  const url = new URL(path, "http://x"), q = url.searchParams, S0 = STATIC;
+  if (url.pathname === "/api/config") return { root: S0.root, version: S0.version, steps: [S0.step], generated: S0.generated, topic_groups: S0.topic_groups };
+  if (url.pathname === "/api/overview") {
+    const dir = q.get("path") || "";
+    return { path: dir, recordings: S0.recordings.filter(under(dir)), media: (S0.media || []).filter(under(dir)), types: S0.types, sensors: S0.sensors, truncated: false };
+  }
+  if (url.pathname === "/api/browse") {
+    const dir = q.get("path") || "", pre = dir ? dir + "/" : "";
+    const dirs = new Map(), bags = [];
+    for (const x of S0.recordings.filter(under(dir))) {
+      const rest = x.path.slice(pre.length).split("/");
+      if (rest.length === 1) { bags.push({ name: x.name, size: x.size, inspected: !!x.topics }); continue; }
+      const d = dirs.get(rest[0]) || { name: rest[0], bags: [], size: 0, inspected: true, deep: false };
+      if (rest.length === 2) { d.bags.push(rest[1]); d.size += x.size; d.inspected = d.inspected && !!x.topics; } else d.deep = true;
+      dirs.set(rest[0], d);
+    }
+    for (const m of (S0.media || []).filter(under(dir))) {
+      const rest = m.path.slice(pre.length).split("/");
+      if (rest.length > 1 && !dirs.has(rest[0])) dirs.set(rest[0], { name: rest[0], bags: [], size: 0, inspected: true, deep: true });
+    }
+    const list = [...dirs.values()].sort((a, b) => a.name.localeCompare(b.name)).map((d) => (d.deep ? { ...d, bags: [], size: 0 } : d));
+    return { path: dir, dirs: list, bags };
+  }
+  if (url.pathname === "/api/counts") {
+    const dir = q.get("path") || "", pre = dir ? dir + "/" : "", out = {};
+    for (const x of S0.recordings.filter(under(dir))) {
+      const rest = x.path.slice(pre.length).split("/");
+      if (rest.length === 1) continue;
+      const c = out[rest[0]] || (out[rest[0]] = { bags: 0, inspected: 0, previewed: 0, videos: 0, photos: 0 });
+      c.bags++; if (x.topics) c.inspected++; if (x.previewed) c.previewed++;
+    }
+    for (const m of (S0.media || []).filter(under(dir))) {
+      const rest = m.path.slice(pre.length).split("/");
+      if (rest.length === 1) continue;
+      const c = out[rest[0]] || (out[rest[0]] = { bags: 0, inspected: 0, previewed: 0, videos: 0, photos: 0 });
+      c[m.kind === "video" ? "videos" : "photos"]++;
+    }
+    return { path: dir, dirs: out };
+  }
+  if (url.pathname === "/api/inspect") {
+    const x = S0.recordings.find((x) => x.path === q.get("path"));
+    if (!x) throw new Error("not in this snapshot");
+    if (!x.topics) throw new Error(x.error || "this recording was not inspected when the snapshot was made");
+    return structuredClone(await staticRecording(x.key));
+  }
+  throw new Error("message previews need the live server (bagpipe serve)");
+}
+async function api(path) {
+  if (STATIC) return staticApi(path);
+  const r = await fetch(path);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+/* ======================================================================
+   Topic groups: sensor topics first, debug/intermediate ("other") after
+   ====================================================================== */
+let GROUPS = { other: ["/lili/*"], main: [] }, gOther = [], gMain = [];
+const LOCAL_GROUPS = "bagpipe.topic_groups";
+const pat = (p) => new RegExp("^" + p.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$");
+function compileGroups() { gOther = GROUPS.other.map(pat); gMain = GROUPS.main.map(pat); }
+const isOther = (topic) => !gMain.some((r) => r.test(topic)) && gOther.some((r) => r.test(topic));
+function loadGroups() {
+  if (cfg.topic_groups) GROUPS = cfg.topic_groups;
+  if (STATIC) { try { const g = JSON.parse(localStorage.getItem(LOCAL_GROUPS)); if (g && g.other) GROUPS = g; } catch { /* none saved */ } }
+  compileGroups();
+}
+async function saveGroups() {
+  compileGroups();
+  if (STATIC) { localStorage.setItem(LOCAL_GROUPS, JSON.stringify(GROUPS)); toast("Saved in this browser"); }
+  else {
+    try {
+      const r = await fetch("/api/topic-groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(GROUPS) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      GROUPS = j; compileGroups(); toast("Saved for everyone using this server");
+    } catch (e) { toast("Could not save: " + e.message); }
+  }
+  if (R && R.data && !$("#recView").hidden) { renderGroupsEditor(); renderTopics(); }
+}
+function moveTopic(topic, to) {
+  const from = to === "main" ? "other" : "main";
+  GROUPS = { ...GROUPS, [from]: GROUPS[from].filter((p) => p !== topic) };
+  compileGroups();
+  if ((to === "other") !== isOther(topic)) GROUPS[to] = [...GROUPS[to], topic];
+  saveGroups();
+}
+
+/* ======================================================================
+   State in the URL: everything is a link, Back/Forward work
+   ====================================================================== */
+const FDEF = { s: [], light: [], t: [], x: [], type: [], sel: [], only: "", media: "all", tm: "any", km: "", min: "", from: "", to: "", area: "", sort: "new", view: "cards" };
+function readState() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const list = (k) => (h.get(k) ? h.get(k).split("|").filter(Boolean) : []);
+  return {
+    dir: h.get("dir") || "", bag: h.get("bag") || null, topic: h.get("topic") || null,
+    at: h.has("at") ? parseFloat(h.get("at")) : null, step: parseFloat(h.get("step") || "1"),
+    f: { s: list("s"), light: list("light"), t: list("t"), x: list("x"), type: list("type"), tm: h.get("tm") || "any",
+         sel: list("sel"), only: h.get("only") || "", media: h.get("media") || "all",
+         km: h.get("km") || "", min: h.get("min") || "", from: h.get("from") || "", to: h.get("to") || "",
+         area: h.get("area") || "", sort: h.get("sort") || "new", view: h.get("view") || "cards" },
+  };
+}
+function hashOf(st) {
+  const h = new URLSearchParams();
+  if (st.dir) h.set("dir", st.dir);
+  for (const [k, v] of Object.entries(st.f)) {
+    if (Array.isArray(v) ? !v.length : v === FDEF[k]) continue;
+    h.set(k, Array.isArray(v) ? v.join("|") : v);
+  }
+  if (st.bag) h.set("bag", st.bag);
+  if (st.bag && st.topic) h.set("topic", st.topic);
+  if (st.bag && st.topic && st.at != null) h.set("at", (+st.at).toFixed(2));
+  if (st.step && st.step !== 1) h.set("step", st.step);
+  return "#" + h.toString().replace(/%2F/g, "/").replace(/%7C/g, "|");
+}
+let S = readState();
+function nav(patch, push = true) {
+  const st = { ...S, ...patch, f: { ...S.f, ...(patch.f || {}) } };
+  const h = hashOf(st);
+  if (h !== location.hash) history[push ? "pushState" : "replaceState"](null, "", h);
+  render();
+}
+const link = (patch) => hashOf({ ...S, ...patch, f: { ...S.f, ...(patch.f || {}) } });
+window.addEventListener("popstate", () => render());
+window.addEventListener("hashchange", () => render());
+// Links inside the page become history entries; sidebar links are built when clicked,
+// so they carry the current search along.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[href^='#']");
+  if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  const href = a.dataset.patch ? link(JSON.parse(a.dataset.patch)) : a.getAttribute("href");
+  if (href !== location.hash) { history.pushState(null, "", href); render(); }
+});
+
+let cfg = { root: "", steps: [1] };
+let rendered = null, enteredFrom = null;
+async function render() {
+  if (rendered === location.hash) return;
+  const prevHash = rendered, prevBag = S.bag;
+  rendered = location.hash;
+  S = readState();
+  if (S.bag && !prevBag && prevHash != null) enteredFrom = prevHash;
+  if (!S.bag) enteredFrom = null;
+  loadSidebar();
+  const fv = $("#finderView"), rv = $("#recView");
+  $("#msgView").innerHTML = "";
+  if (S.bag) {
+    if (!fv.hidden) finderScroll = $("#main").scrollTop;
+    fv.hidden = true; rv.hidden = false;
+    await showRecording();
+  } else {
+    rv.hidden = true; fv.hidden = false;
+    await showFinder();
+  }
+}
+
+/* ======================================================================
+   Sidebar: the folder tree, with how much of each folder is ready
+   ====================================================================== */
+let sidebarDir = null;
+const pjson = (o) => esc(JSON.stringify(o));
+async function loadSidebar() {
+  markSidebar();
+  if (sidebarDir === S.dir) return;
+  sidebarDir = S.dir;
+  const dir = S.dir;
+  $("#list").innerHTML = '<div class="note pad"><span class="spinner"></span> Listing…</div>';
+  let r;
+  try { r = await api("/api/browse?path=" + encodeURIComponent(dir)); }
+  catch (e) { $("#list").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if (dir !== S.dir) return;
+  const parts = r.path ? r.path.split("/") : [];
+  const nl = (patch) => `href="${link(patch)}" data-patch="${pjson(patch)}"`;
+  let crumbs = `<a ${nl({ dir: "", bag: null })}>${esc(cfg.root)}</a>`;
+  parts.forEach((p, i) => { crumbs += ` / <a ${nl({ dir: parts.slice(0, i + 1).join("/"), bag: null })}>${esc(p)}</a>`; });
+  $("#crumbs").innerHTML = crumbs;
+  const join = (n) => (r.path ? r.path + "/" + n : n);
+  let html = `<a class="item" data-finder ${nl({ bag: null })}><span class="name">🔎 Search this folder</span></a>`;
+  if (r.path) html += `<a class="item" ${nl({ dir: parts.slice(0, -1).join("/"), bag: null })}><span class="name">⬑ ..</span></a>`;
+  for (const d of r.dirs) {
+    const p = join(d.name);
+    if (d.bags.length === 1) {
+      const bag = p + "/" + d.bags[0];
+      html += `<a class="item" data-bag="${esc(bag)}" ${nl({ bag, topic: null, at: null })}><span class="name">🎞 ${esc(d.name)}</span>` +
+              `<span class="meta">${d.inspected ? '<span class="dot" title="inspected"></span> ' : ""}${bytes(d.size)}</span></a>`;
+    } else {
+      html += `<a class="item" data-name="${esc(d.name)}" ${nl({ dir: p, bag: null })}><span class="name">📁 ${esc(d.name)}</span>` +
+              `<span class="meta"><span class="spinner" style="width:10px;height:10px"></span></span></a>`;
+    }
+  }
+  for (const b of r.bags) {
+    const bag = join(b.name);
+    html += `<a class="item" data-bag="${esc(bag)}" ${nl({ bag, topic: null, at: null })}><span class="name">${esc(b.name)}</span>` +
+            `<span class="meta">${b.inspected ? '<span class="dot"></span> ' : ""}${bytes(b.size)}</span></a>`;
+  }
+  if (!r.dirs.length && !r.bags.length) html += '<div class="note pad">Empty folder.</div>';
+  $("#list").innerHTML = html;
+  markSidebar();
+  loadCounts(dir);
+}
+async function loadCounts(dir) {
+  let c;
+  try { c = await api("/api/counts?path=" + encodeURIComponent(dir)); } catch { c = { dirs: {} }; }
+  if (dir !== S.dir) return;
+  $$("#list .item[data-name]").forEach((el) => {
+    const v = c.dirs[el.dataset.name], meta = $(".meta", el);
+    if (!v || !(v.bags || v.videos || v.photos)) { meta.innerHTML = ""; return; }
+    const all = v.previewed === v.bags, plus = v.truncated ? "+" : "", parts = [];
+    if (v.bags) parts.push(`<span class="cnt ${all ? "ok" : v.previewed ? "part" : ""}" title="${v.bags}${plus} bag files below; ${v.inspected} inspected, ${v.previewed} with previews">` +
+      `${v.bags}${plus} bag${v.bags === 1 ? "" : "s"} · ${all ? "✓" : v.previewed + " ready"}</span>`);
+    if (v.videos) parts.push(`<span title="${v.videos} videos">🎬${v.videos}</span>`);
+    if (v.photos) parts.push(`<span title="${v.photos} photos">🖼${v.photos}</span>`);
+    meta.innerHTML = parts.join(" ");
+  });
+}
+function markSidebar() {
+  $$("#list .item").forEach((el) => el.classList.toggle("sel", S.bag ? el.dataset.bag === S.bag : el.hasAttribute("data-finder")));
+}
+
+/* ======================================================================
+   Finder: search the recordings below the current folder
+   ====================================================================== */
+let F = null, fmap = null, fLayer = null, finderScroll = 0, fitPending = true;
+
+async function showFinder() {
+  const view = $("#finderView");
+  if (F && F.dir === S.dir && F.ok) {
+    syncFinderInputs();
+    applyFilters();
+    requestAnimationFrame(() => { $("#main").scrollTop = finderScroll; fmap && fmap.invalidateSize(); });
+    return;
+  }
+  F = { dir: S.dir, ok: false };
+  view.innerHTML = '<div class="empty"><span class="spinner"></span> Collecting the recordings below this folder…</div>';
+  let r;
+  try { r = await api("/api/overview?path=" + encodeURIComponent(S.dir)); }
+  catch (e) { view.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if (F.dir !== S.dir) return;
+  prepareData(r);
+  F = { dir: S.dir, data: r, ok: true };
+  buildFinder();
+  fitPending = true;
+  applyFilters();
+}
+
+function recLabel(x) {
+  const p = x.path.split("/");
+  return p.length > 1 && x.name.startsWith(p[p.length - 2]) ? p[p.length - 2] : x.name.replace(/\.mcap$/, "");
+}
+function recFolder(x, base) {
+  const p = x.path.split("/").slice(0, -1);
+  if (p.length && x.name.startsWith(p[p.length - 1])) p.pop();
+  return p.slice(base ? base.split("/").length : 0).join("/");
+}
+
+function prepareData(r) {
+  r.topicNames = new Map();
+  r.typeCount = new Map();
+  const pts = [];
+  r.recordings.forEach((x, i) => {
+    x.color = COLORS[i % COLORS.length];
+    x.label = recLabel(x);
+    x.folder = recFolder(x, r.path);
+    if (!x.topics) return;
+    const seenTypes = new Set();
+    for (const t of x.topics) {
+      const e = r.topicNames.get(t[0]) || { type: r.types[t[1]], recs: 0 };
+      e.recs++; r.topicNames.set(t[0], e);
+      seenTypes.add(r.types[t[1]]);
+    }
+    seenTypes.forEach((ty) => r.typeCount.set(ty, (r.typeCount.get(ty) || 0) + 1));
+    if (x.track) pts.push(x.track.points[0]);
+  });
+  // Sun elevation in the middle of each recording, at its first GPS fix; recordings
+  // without GPS use the average position of the others.
+  const avg = pts.length ? [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length] : null;
+  for (const x of r.recordings) {
+    if (x.start_ns == null) continue;
+    const where = x.track ? x.track.points[0] : avg;
+    if (!where) continue;
+    const t0 = x.start_ns / 1e6, t1 = t0 + x.duration_s * 1000;
+    x.sun = [sunElevation(t0, where[0], where[1]), sunElevation((t0 + t1) / 2, where[0], where[1]), sunElevation(t1, where[0], where[1])];
+    x.sunGuess = !x.track;
+    x.light = lightOf(x.sun[1]);
+  }
+}
+
+function showStaticBanner() {
+  if (!STATIC) return;
+  const b = $("#staticBanner");
+  const cmd = STATIC.refresh_cmd || `bagpipe publish ${STATIC.root}`;
+  b.innerHTML = `⚠ <b>Static snapshot from ${esc(STATIC.generated)}.</b> Recordings added or changed since then are not shown.
+    To refresh it, run <code>${esc(cmd)}</code>
+    <button id="copyRefresh" title="Copy the command">📋</button>
+    on a machine with bagpipe installed.`;
+  b.hidden = false;
+  $("#copyRefresh").onclick = () => copyText(cmd, "Command copied");
+}
+
+function buildFinder() {
+  const r = F.data;
+  const todo = r.recordings.filter((x) => !x.topics).length;
+  $("#finderView").innerHTML = `
+    <div class="toolbar">
+      <h2>${esc(r.path || cfg.root)}</h2><span class="grow"></span>
+      ${STATIC ? `<span class="note">Snapshot of ${esc(STATIC.generated)}</span>` : ""}
+      ${todo && !STATIC ? `<button id="inspectAll" title="Reads only the indexes, plus one frame per camera">Inspect ${todo} new</button>` : ""}
+      <span id="progress" class="note"></span>
+      <button id="copyLink" title="Copy a link to exactly this search">🔗 Copy link</button>
+    </div>
+    <section class="finder">
+      <div class="searchbox">
+        <input id="q" autocomplete="off" placeholder="Search topics, message types, sensors, light… (e.g. flir, Imu, /gnss, dark)">
+        <div id="sugg" class="sugg" hidden></div>
+      </div>
+      <div class="facet" id="sensorFacet"></div>
+      <div class="facet" id="lightFacet"></div>
+      <div class="ranges">
+        <label>Path ≥ <input id="fkm" type="number" min="0" step="0.1" placeholder="any"> km</label>
+        <label>Duration ≥ <input id="fmin" type="number" min="0" step="1" placeholder="any"> min</label>
+        <label>Date <input id="ffrom" type="date"> – <input id="fto" type="date"></label>
+        <label title="Keep only recordings whose GPS track passes through the area shown on the map"><input id="farea" type="checkbox"> only in map view</label>
+      </div>
+      <div class="chips" id="chips"></div>
+    </section>
+    <div class="resbar">
+      <b id="count"></b><span id="unk" class="note"></span><span id="selbar"></span><span class="grow"></span>
+      <label class="note">Sort <select id="sort">
+        <option value="new">newest first</option><option value="old">oldest first</option>
+        <option value="km">longest path</option><option value="dur">longest</option><option value="size">largest</option>
+        <option value="sun">brightest</option><option value="dark">darkest</option></select></label>
+      <span><button id="vcards">Cards</button><button id="vtable">Table</button></span>
+    </div>
+    <div class="split">
+      <div><div id="results"></div>
+        <section id="mediaSec" hidden><h3><span class="grow">Media files <span class="note" id="mediaCount"></span></span>
+          <span><button data-mk="all">All</button><button data-mk="video">Videos</button><button data-mk="photo">Photos</button></span></h3>
+          <div class="mgrid" id="mgrid"></div></section>
+        <section id="aggSec" hidden><h3>Matching topics<span class="note">click one to require exactly that topic</span></h3><div style="overflow:auto"><table id="agg"></table></div></section></div>
+      <div class="mapcol"><div id="fmap"></div></div>
+    </div>`;
+
+  // Search box with suggestions
+  const q = $("#q"), sugg = $("#sugg");
+  let active = 0, options = [];
+  const close = () => { sugg.hidden = true; options = []; };
+  const pick = (o) => {
+    if (!o) return;
+    const f = { ...S.f };
+    if (o.kind === "sensor") f.s = [...new Set([...f.s, o.value])];
+    if (o.kind === "light") f.light = [...new Set([...f.light, ...o.value])];
+    if (o.kind === "topic" || o.kind === "part") f.t = [...new Set([...f.t, o.value])];
+    if (o.kind === "type") f.type = [...new Set([...f.type, o.value])];
+    q.value = ""; close(); fitPending = true;
+    nav({ f }, false);
+  };
+  const show = () => {
+    const s = q.value.trim().toLowerCase();
+    if (!s) return close();
+    const groups = [];
+    const sens = r.sensors.filter(([k, lbl]) => lbl.toLowerCase().includes(s) || k.includes(s))
+      .map(([k, lbl]) => ({ kind: "sensor", value: k, html: `Has <b>${esc(lbl)}</b>`, n: r.recordings.filter((x) => (x.sensors || []).includes(k)).length }));
+    const lights = LIGHT.filter(([k, lbl]) => lbl.toLowerCase().includes(s) || k.includes(s))
+      .map(([k, lbl]) => ({ kind: "light", value: [k], html: `Recorded in <b>${esc(lbl)}</b>`, n: r.recordings.filter((x) => x.light === k).length }));
+    if (["night", "low light", "low-light", "dusk", "dark"].some((w) => w.startsWith(s) || s.startsWith(w)))
+      lights.push({ kind: "light", value: ["twilight", "dark"], html: "Recorded in <b>low light</b> (twilight or dark)", n: r.recordings.filter((x) => x.light === "dark" || x.light === "twilight").length });
+    const topicList = [...r.topicNames.entries()].filter(([n]) => n.toLowerCase().includes(s))
+      .sort((a, b) => isOther(a[0]) - isOther(b[0]) || b[1].recs - a[1].recs).slice(0, 12)
+      .map(([n, e]) => ({ kind: "topic", value: n, other: isOther(n), html: `<code>${esc(n)}</code> <span class="note">${esc(e.type)}${isOther(n) ? " · other" : ""}</span>`, n: e.recs }));
+    const types = [...r.typeCount.entries()].filter(([n]) => n.toLowerCase().includes(s)).sort((a, b) => b[1] - a[1]).slice(0, 6)
+      .map(([n, c]) => ({ kind: "type", value: n, html: `Has a topic of type <code>${esc(n)}</code>`, n: c }));
+    const part = { kind: "part", value: q.value.trim(), html: `Topic name contains “<b>${esc(q.value.trim())}</b>”`,
+                   n: r.recordings.filter((x) => x.topics && x.topics.some((t) => t[0].toLowerCase().includes(s))).length };
+    if (sens.length) groups.push(["Sensors", sens]);
+    if (lights.length) groups.push(["Light", lights]);
+    if (topicList.length) groups.push(["Topics", topicList]);
+    if (types.length) groups.push(["Message types", types]);
+    groups.push(["Text", [part]]);
+    options = groups.flatMap(([, o]) => o);
+    active = 0;
+    let i = 0;
+    sugg.innerHTML = groups.map(([g, os]) => `<div class="grp">${g}</div>` + os.map((o) =>
+      `<div class="opt${i === 0 ? " act" : ""}${o.other ? " other" : ""}" data-i="${i++}">${o.html}<span class="n">${o.n} recording${o.n === 1 ? "" : "s"}</span></div>`).join("")).join("");
+    sugg.hidden = false;
+    $$(".opt", sugg).forEach((el) => { el.onmousedown = (e) => { e.preventDefault(); pick(options[+el.dataset.i]); }; });
+  };
+  q.oninput = show;
+  q.onfocus = show;
+  q.onblur = () => setTimeout(close, 100);
+  q.onkeydown = (e) => {
+    if (sugg.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+      $$(".opt", sugg).forEach((el) => el.classList.toggle("act", +el.dataset.i === active));
+      $(`.opt[data-i="${active}"]`, sugg).scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") { e.preventDefault(); pick(options[active]); }
+    else if (e.key === "Escape") close();
+  };
+
+  const setF = (patch) => { fitPending = true; nav({ f: { ...S.f, ...patch } }, false); };
+  $("#fkm").onchange = (e) => setF({ km: e.target.value });
+  $("#fmin").onchange = (e) => setF({ min: e.target.value });
+  $("#ffrom").onchange = (e) => setF({ from: e.target.value });
+  $("#fto").onchange = (e) => setF({ to: e.target.value });
+  $("#farea").onchange = (e) => nav({ f: { ...S.f, area: e.target.checked ? boundsKey() : "" } }, false);
+  $("#sort").onchange = (e) => nav({ f: { ...S.f, sort: e.target.value } }, false);
+  $("#vcards").onclick = () => nav({ f: { ...S.f, view: "cards" } }, false);
+  $("#vtable").onclick = () => nav({ f: { ...S.f, view: "table" } }, false);
+  $("#copyLink").onclick = copyLink;
+  $$("#mediaSec [data-mk]").forEach((b) => (b.onclick = () => nav({ f: { ...S.f, media: b.dataset.mk } }, false)));
+  if ($("#inspectAll")) $("#inspectAll").onclick = inspectAll;
+
+  if (fmap) { fmap.remove(); fmap = null; }
+  fmap = satMap("fmap");
+  fmap.setView([30, 10], 2);
+  fmap.on("moveend", () => {
+    if (S.f.area && !S.bag && !$("#finderView").hidden) {
+      const k = boundsKey();
+      if (k !== S.f.area) nav({ f: { ...S.f, area: k } }, false);
+    }
+  });
+  syncFinderInputs();
+}
+function boundsKey() {
+  const b = fmap.getBounds();
+  return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map((v) => v.toFixed(5)).join(",");
+}
+function syncFinderInputs() {
+  const f = S.f;
+  $("#fkm").value = f.km; $("#fmin").value = f.min; $("#ffrom").value = f.from; $("#fto").value = f.to;
+  $("#farea").checked = !!f.area; $("#sort").value = f.sort;
+  $("#vcards").classList.toggle("on", f.view !== "table"); $("#vtable").classList.toggle("on", f.view === "table");
+}
+
+async function inspectAll() {
+  const todo = F.data.recordings.filter((x) => !x.topics);
+  $("#inspectAll").disabled = true;
+  for (let i = 0; i < todo.length; i++) {
+    $("#progress").innerHTML = `<span class="spinner"></span> ${i + 1} / ${todo.length}: ${esc(todo[i].label)}`;
+    try { await api(`/api/inspect?path=${encodeURIComponent(todo[i].path)}&step=1`); }
+    catch (e) { console.warn(todo[i].path, e); }
+  }
+  F = null; sidebarDir = null; rendered = null;
+  if (!S.bag) render();
+}
+
+/* ---------- matching ---------- */
+function topicHits(x, term) {
+  const exact = F.data.topicNames.has(term), lc = term.toLowerCase();
+  return x.topics.filter((t) => (exact ? t[0] === term : t[0].toLowerCase().includes(lc)));
+}
+function matches(x, f) {
+  if (!x.topics) return false;
+  if (f.s.some((s) => !(x.sensors || []).includes(s))) return false;
+  if (f.light.length && !f.light.includes(x.light)) return false;
+  // Topics and message types: any of them (OR) by default, or all (AND).
+  const conds = [...f.t.map((term) => topicHits(x, term).length > 0), ...f.type.map((ty) => x.topics.some((t) => F.data.types[t[1]] === ty))];
+  if (conds.length && !(f.tm === "all" ? conds.every(Boolean) : conds.some(Boolean))) return false;
+  for (const term of f.x) if (topicHits(x, term).length) return false;
+  if (f.km && (x.track ? x.track.length_m : 0) < parseFloat(f.km) * 1000) return false;
+  if (f.min && x.duration_s < parseFloat(f.min) * 60) return false;
+  const day = x.start_ns ? new Date(x.start_ns / 1e6).toISOString().slice(0, 10) : "";
+  if (f.from && day < f.from) return false;
+  if (f.to && day > f.to) return false;
+  if (f.area) {
+    const [s, w, n, e] = f.area.split(",").map(Number);
+    if (!x.track || !x.track.points.some(([a, b]) => a >= s && a <= n && b >= w && b <= e)) return false;
+  }
+  return true;
+}
+const anyFilter = (f) => f.s.length || f.light.length || f.t.length || f.x.length || f.type.length || f.km || f.min || f.from || f.to || f.area;
+
+function applyFilters() {
+  const r = F.data, f = S.f;
+  const inspected = r.recordings.filter((x) => x.topics);
+  const unknown = r.recordings.length - inspected.length;
+  const picked = new Set(f.sel);
+  let res = f.only && picked.size ? r.recordings.filter((x) => picked.has(x.path)) : inspected.filter((x) => matches(x, f));
+  const sorters = {
+    new: (a, b) => b.start_ns - a.start_ns, old: (a, b) => a.start_ns - b.start_ns,
+    km: (a, b) => (b.track ? b.track.length_m : 0) - (a.track ? a.track.length_m : 0),
+    dur: (a, b) => b.duration_s - a.duration_s, size: (a, b) => b.size - a.size,
+    sun: (a, b) => (b.sun ? b.sun[1] : -99) - (a.sun ? a.sun[1] : -99), dark: (a, b) => (a.sun ? a.sun[1] : 99) - (b.sun ? b.sun[1] : 99),
+  };
+  res.sort(sorters[f.sort] || sorters.new);
+  if (!anyFilter(f) && !(f.only && picked.size)) res = res.concat(r.recordings.filter((x) => !x.topics));
+  F.results = res;
+
+  // Facet buttons, each with how many recordings it would leave
+  $("#sensorFacet").innerHTML = '<span class="lbl">Sensors</span>' + r.sensors.map(([k, lbl]) => {
+    const on = f.s.includes(k), total = inspected.filter((x) => (x.sensors || []).includes(k)).length;
+    if (!total) return "";
+    const n = inspected.filter((x) => matches(x, { ...f, s: [...new Set([...f.s, k])] })).length;
+    return `<button data-s="${k}" class="${on ? "on" : ""}" ${!on && !n ? "disabled" : ""} title="${total} recordings have ${esc(lbl)}">${esc(lbl)}<span class="n">${n}</span></button>`;
+  }).join("");
+  $$("#sensorFacet button").forEach((b) => (b.onclick = () => {
+    const k = b.dataset.s; fitPending = true;
+    nav({ f: { ...S.f, s: S.f.s.includes(k) ? S.f.s.filter((v) => v !== k) : [...S.f.s, k] } }, false);
+  }));
+  $("#lightFacet").innerHTML = '<span class="lbl" title="Sun elevation in the middle of the recording, from its GPS position and time">Light</span>' + LIGHT.map(([k, lbl]) => {
+    const on = f.light.includes(k), n = inspected.filter((x) => matches(x, { ...f, light: [k] })).length;
+    return `<button data-l="${k}" class="${on ? "on" : ""}" ${!on && !n ? "disabled" : ""}>${lbl}<span class="n">${n}</span></button>`;
+  }).join("") + '<span class="note">from the sun’s position at the recording’s place and time; clouds not included</span>';
+  $$("#lightFacet button").forEach((b) => (b.onclick = () => {
+    const k = b.dataset.l; fitPending = true;
+    nav({ f: { ...S.f, light: S.f.light.includes(k) ? S.f.light.filter((v) => v !== k) : [...S.f.light, k] } }, false);
+  }));
+
+  // Active filters as removable chips
+  const chips = [];
+  const rm = (patch) => `data-rm="${pjson(patch)}"`;
+  const without = (k, v) => S.f[k].filter((x) => x !== v);
+  f.s.forEach((v) => chips.push(`<span class="chip">has ${esc((r.sensors.find(([k]) => k === v) || [v, v])[1])}<button ${rm({ s: without("s", v) })}>×</button></span>`));
+  f.light.forEach((v) => chips.push(`<span class="chip">${esc(LIGHT.find(([k]) => k === v)?.[1] || v)}<button ${rm({ light: without("light", v) })}>×</button></span>`));
+  if (f.t.length + f.type.length > 1)
+    chips.push(`<span class="seg">topics &amp; types: <button data-tm="any" class="${f.tm !== "all" ? "on" : ""}" title="A recording needs at least one of them">any (OR)</button><button data-tm="all" class="${f.tm === "all" ? "on" : ""}" title="A recording needs every one of them">all (AND)</button></span>`);
+  f.t.forEach((v) => chips.push(`<span class="chip">has <code>${esc(v)}</code>
+      <button title="Switch to: does not have" ${rm({ t: without("t", v), x: [...f.x, v] })}>⇄</button><button ${rm({ t: without("t", v) })}>×</button></span>`));
+  f.type.forEach((v) => chips.push(`<span class="chip">type <code>${esc(v)}</code><button ${rm({ type: without("type", v) })}>×</button></span>`));
+  f.x.forEach((v) => chips.push(`<span class="chip neg">lacks <code>${esc(v)}</code>
+      <button title="Switch to: has" ${rm({ x: without("x", v), t: [...f.t, v] })}>⇄</button><button ${rm({ x: without("x", v) })}>×</button></span>`));
+  if (f.km) chips.push(`<span class="chip">path ≥ ${esc(f.km)} km<button ${rm({ km: "" })}>×</button></span>`);
+  if (f.min) chips.push(`<span class="chip">≥ ${esc(f.min)} min<button ${rm({ min: "" })}>×</button></span>`);
+  if (f.from || f.to) chips.push(`<span class="chip">${esc(f.from || "…")} – ${esc(f.to || "…")}<button ${rm({ from: "", to: "" })}>×</button></span>`);
+  if (f.area) chips.push(`<span class="chip">in the map view<button ${rm({ area: "" })}>×</button></span>`);
+  if (chips.length > 1) chips.push(`<a href="#" id="clearAll">Clear all</a>`);
+  $("#chips").innerHTML = chips.join("") || '<span class="note">No filters: every recording below this folder is listed. Type above, or click a sensor or light condition.</span>';
+  $$("#chips [data-rm]").forEach((b) => (b.onclick = () => { fitPending = true; nav({ f: { ...S.f, ...JSON.parse(b.dataset.rm) } }, false); }));
+  $$("#chips [data-tm]").forEach((b) => (b.onclick = () => { fitPending = true; nav({ f: { ...S.f, tm: b.dataset.tm } }, false); }));
+  if ($("#clearAll")) $("#clearAll").onclick = (e) => { e.preventDefault(); e.stopPropagation(); fitPending = true; nav({ f: { ...FDEF, sort: S.f.sort, view: S.f.view } }, false); };
+
+  $("#count").textContent = f.only && picked.size ? `${res.length} selected recordings` : anyFilter(f) ? `${res.length} of ${inspected.length} recordings match` : `${r.recordings.length} recordings`;
+  $("#selbar").innerHTML = picked.size
+    ? `<span class="note">·</span> <b style="color:var(--ok)">${picked.size} selected</b>
+       <button id="onlySel" class="${f.only ? "on" : ""}" title="Show only the selected recordings (list and map)">Only selected</button>
+       <button id="copySel" title="Copy the absolute paths of the selected recordings, one per line">📋 Copy paths</button>
+       <button id="clearSel">Clear selection</button>`
+    : `<span class="note">· tick recordings to compare them on the map, or</span>
+       <button id="copyRes" title="Copy the absolute paths of all recordings listed below, one per line">📋 Copy ${res.length} paths</button>`;
+  if ($("#copySel")) $("#copySel").onclick = () => copyPaths([...picked]);
+  if ($("#copyRes")) $("#copyRes").onclick = () => copyPaths(res.map((x) => x.path));
+  if ($("#onlySel")) $("#onlySel").onclick = () => { fitPending = true; nav({ f: { ...S.f, only: S.f.only ? "" : "1" } }, false); };
+  if ($("#clearSel")) $("#clearSel").onclick = () => { fitPending = true; nav({ f: { ...S.f, sel: [], only: "" } }, false); };
+  $("#unk").innerHTML = unknown && anyFilter(f) ? ` · ${unknown} not inspected yet, so not searched` : "";
+
+  (f.view === "table" ? renderTable : renderCards)(res);
+  $$("#results [data-pick]").forEach((el) => (el.onclick = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const p = el.dataset.pick, sel = S.f.sel.includes(p) ? S.f.sel.filter((v) => v !== p) : [...S.f.sel, p];
+    nav({ f: { ...S.f, sel, only: sel.length ? S.f.only : "" } }, false);
+  }));
+  renderAgg(res);
+  renderMedia();
+  drawFinderMap(res);
+}
+
+/* ---------- media files below the folder ---------- */
+function mediaUrl(m, playable) {
+  if (!STATIC) return `/media?path=${encodeURIComponent(m.path)}${playable && m.proxy ? "&proxy=1" : ""}`;
+  const base = STATIC.media_base && STATIC.media_base !== "." ? STATIC.media_base + "/" : "";
+  const rel = playable && m.proxy ? m.path.replace(/[^/]*$/, m.proxy) : m.path;
+  return base + rel.split("/").map(encodeURIComponent).join("/");
+}
+const thumbUrl = (m) => (STATIC ? (m.thumb ? `_inspect/img/media/${m.thumb}` : "") : `/media-thumb?path=${encodeURIComponent(m.path)}`);
+let mediaLimit = 120;
+function renderMedia() {
+  const all = F.data.media || [], f = S.f, sec = $("#mediaSec");
+  sec.hidden = !all.length;
+  if (!all.length) return;
+  const day = (m) => new Date(m.mtime * 1000).toISOString().slice(0, 10);
+  const inDates = all.filter((m) => (!f.from || day(m) >= f.from) && (!f.to || day(m) <= f.to));
+  const list = inDates.filter((m) => f.media === "all" || m.kind === f.media);
+  const v = inDates.filter((m) => m.kind === "video").length, ph = inDates.length - v;
+  $("#mediaCount").textContent = `${v} video${v === 1 ? "" : "s"}, ${ph} photo${ph === 1 ? "" : "s"}${f.from || f.to ? " in the date range" : ""}`;
+  $$("#mediaSec [data-mk]").forEach((b) => b.classList.toggle("on", b.dataset.mk === f.media));
+  const shown = list.slice(0, mediaLimit);
+  $("#mgrid").innerHTML = shown.map((m, i) => {
+    const t = thumbUrl(m);
+    return `<div class="mtile" data-i="${i}" title="${esc(m.path)}">
+      <div class="im" ${t ? `style="background-image:url('${esc(t)}')"` : ""}>${m.kind === "video" ? `<span>▶ ${m.duration ? clock(m.duration) : ""}</span>` : ""}</div>
+      <div class="cap"><b>${esc(m.name)}</b><br><span class="note">${esc(recFolder({ path: m.path, name: "" }, F.data.path) || ".")} · ${bytes(m.size)} · ${day(m)}</span></div></div>`;
+  }).join("") + (list.length > shown.length ? `<div class="pad"><button id="moreMedia">Show all ${list.length}</button></div>` : "");
+  if ($("#moreMedia")) $("#moreMedia").onclick = () => { mediaLimit = 1e9; renderMedia(); };
+  $$("#mgrid .mtile").forEach((el) => (el.onclick = () => openMedia(shown[+el.dataset.i])));
+}
+function openMedia(m) {
+  const box = document.createElement("div");
+  box.className = "lightbox";
+  const full = mediaUrl(m, false), play = mediaUrl(m, true);
+  box.innerHTML = `<button class="x" title="Close (Esc)">×</button>
+    ${m.kind === "video" ? `<video controls autoplay src="${esc(play)}"></video>` : `<img src="${esc(full)}">`}
+    <div>${esc(m.path)} · ${bytes(m.size)}${m.duration ? " · " + dur(m.duration) : ""}${m.width ? ` · ${m.width}×${m.height}` : ""}${m.codec ? " · " + esc(m.codec) : ""}</div>
+    <div class="note" style="color:#d1d5db">${m.proxy ? "Playing the camera’s low-resolution copy (" + esc(m.proxy) + "). " : ""}<a href="${esc(full)}" target="_blank" rel="noopener">Open the original file</a>
+      ${m.kind === "video" && m.codec === "hevc" && !m.proxy ? " · HEVC video: your browser may not play it; open the original in a video player." : ""}</div>`;
+  const close = () => { box.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") close(); };
+  box.onclick = (e) => { if (e.target === box || e.target.classList.contains("x")) close(); };
+  document.addEventListener("keydown", key);
+  document.body.appendChild(box);
+}
+
+function matchedTopics(x) {
+  const f = S.f, out = new Map();
+  f.t.forEach((term) => topicHits(x, term).forEach((t) => out.set(t[0], t)));
+  f.type.forEach((ty) => x.topics.filter((t) => F.data.types[t[1]] === ty).forEach((t) => out.set(t[0], t)));
+  return [...out.values()].sort((a, b) => isOther(a[0]) - isOther(b[0]));
+}
+function sunText(x) {
+  if (!x.sun) return "";
+  const ic = LIGHT.find(([k]) => k === x.light)[1].split(" ")[0];
+  return `<span title="Sun elevation ${x.sun[0].toFixed(0)}° → ${x.sun[2].toFixed(0)}° (start → end)${x.sunGuess ? ", position estimated" : ""}">${ic} ${x.sun[1].toFixed(0)}°</span>`;
+}
+const recHref = (x) => link({ bag: x.path, topic: null, at: null });
+
+function renderCards(res) {
+  const html = res.map((x) => {
+    const pv = (x.previews || []).slice(0, 4);
+    const thumbs = pv.length
+      ? `<div class="thumbs n${pv.length}">${pv.map((p) => `<img loading="lazy" src="${IMG}${esc(p.file)}" title="${esc(p.topic)}" alt="">`).join("")}</div>`
+      : `<div class="thumbs"><div class="none">${x.topics ? (x.previewed ? "no cameras" : "no previews yet") : "not inspected yet"}</div></div>`;
+    const sens = (x.sensors || []).map((s) => `<span class="badge${S.f.s.includes(s) ? " match" : ""}">${SENSOR_SHORT[s] || s}</span>`).join("");
+    const mt = x.topics && (S.f.t.length || S.f.type.length) ? matchedTopics(x) : [];
+    const on = S.f.sel.includes(x.path);
+    return `<a class="card${x.topics ? "" : " dim"}${on ? " picked" : ""}" href="${recHref(x)}" data-path="${esc(x.path)}">
+      <span class="pick" data-pick="${esc(x.path)}" title="Select to compare on the map"><input type="checkbox" ${on ? "checked" : ""} tabindex="-1">${on ? "selected" : ""}</span>
+      ${thumbs}
+      <div class="body">
+        <div class="title">${esc(x.label)}</div>
+        <div class="sub">${esc(x.folder)}${x.start_ns ? " · " + utc(x.start_ns) + " UTC" : ""}</div>
+        <div class="facts">${x.duration_s != null ? `<span>⏱ ${dur(x.duration_s)}</span>` : ""}${x.track ? `<span>📍 ${km(x.track.length_m)}</span>` : ""}
+          <span>💾 ${bytes(x.size)}</span>${sunText(x)}</div>
+        <div class="badges">${sens}</div>
+        ${mt.length ? `<div>${mt.slice(0, 5).map((t) => `<span class="tchip">${esc(t[0])}</span>`).join("")}${mt.length > 5 ? ` <span class="note">+${mt.length - 5}</span>` : ""}</div>` : ""}
+      </div></a>`;
+  }).join("");
+  $("#results").innerHTML = `<div class="cards">${html || '<div class="note">No recording matches. Remove a filter above.</div>'}</div>`;
+  hookHover();
+}
+function renderTable(res) {
+  const rows = res.map((x) => `<tr class="click${S.f.sel.includes(x.path) ? " sel" : ""}" data-path="${esc(x.path)}" data-href="${recHref(x)}">
+    <td data-pick="${esc(x.path)}"><input type="checkbox" ${S.f.sel.includes(x.path) ? "checked" : ""} tabindex="-1"></td>
+    <td class="tl mono"><span class="swatch" style="background:${x.track ? x.color : "transparent"}"></span> ${esc(x.label)}</td>
+    <td class="tl note">${esc(x.folder)}</td><td>${x.start_ns ? utc(x.start_ns) : "not inspected"}</td><td>${sunText(x)}</td>
+    <td>${x.duration_s != null ? dur(x.duration_s) : "–"}</td><td>${x.track ? km(x.track.length_m) : "–"}</td><td>${bytes(x.size)}</td>
+    <td class="tl">${(x.sensors || []).map((s) => `<span class="badge">${SENSOR_SHORT[s]}</span>`).join(" ")}</td></tr>`).join("");
+  $("#results").innerHTML = `<section><div style="overflow:auto"><table>
+    <tr><th></th><th class="tl">Recording</th><th class="tl">Folder</th><th>Start (UTC)</th><th>Sun</th><th>Duration</th><th>Path</th><th>Size</th><th class="tl">Sensors</th></tr>
+    ${rows || '<tr><td colspan="9" class="tl note">No recording matches.</td></tr>'}</table></div></section>`;
+  $$("#results tr[data-href]").forEach((tr) => (tr.onclick = (e) => { if (e.target.closest("[data-pick]")) return; history.pushState(null, "", tr.dataset.href); render(); }));
+  hookHover();
+}
+function renderAgg(res) {
+  const sec = $("#aggSec");
+  sec.hidden = !(S.f.t.length || S.f.type.length);
+  if (sec.hidden) return;
+  const agg = new Map();
+  for (const x of res) for (const t of matchedTopics(x)) {
+    const a = agg.get(t[0]) || { type: F.data.types[t[1]], recs: 0, count: 0, bytes: 0, rates: [] };
+    a.recs++; a.count += t[2]; a.bytes += t[4] || 0; if (t[3] != null) a.rates.push(t[3]);
+    agg.set(t[0], a);
+  }
+  $("#agg").innerHTML = `<tr><th class="tl">Topic</th><th class="tl">Type</th><th>In</th><th>Messages</th><th>Rate</th><th>Data</th></tr>` +
+    [...agg.entries()].sort((a, b) => isOther(a[0]) - isOther(b[0]) || b[1].recs - a[1].recs || a[0].localeCompare(b[0])).map(([name, a]) => {
+      const r = a.rates.sort((p, q) => p - q), med = r[Math.floor(r.length / 2)];
+      return `<tr class="click${isOther(name) ? " other" : ""}" data-topic="${esc(name)}"><td class="tl mono">${esc(name)}</td><td class="tl type">${esc(a.type)}</td>
+        <td>${a.recs} / ${res.length}</td><td>${num(a.count)}</td><td>${med != null ? med.toFixed(med < 10 ? 2 : 1) + " Hz" : "–"}</td><td>${bytes(a.bytes)}</td></tr>`;
+    }).join("");
+  $$("#agg tr[data-topic]").forEach((tr) => (tr.onclick = () => {
+    nav({ f: { ...S.f, t: [...new Set([...S.f.t.filter((v) => F.data.topicNames.has(v)), tr.dataset.topic])] } }, false);
+  }));
+}
+function drawFinderMap(res) {
+  if (!fmap) return;
+  if (fLayer) fmap.removeLayer(fLayer);
+  fLayer = L.featureGroup();
+  F.lines = {};
+  const picked = new Set(S.f.sel);
+  for (const x of res) {
+    if (!x.track) continue;
+    const on = picked.has(x.path), dim = picked.size && !on;
+    const line = L.polyline(x.track.points, { color: x.color, weight: on ? 5 : dim ? 2 : 3, opacity: dim ? 0.3 : 0.95 })
+      .bindTooltip(`<b>${esc(x.label)}</b><br>${esc(x.folder)}<br>${km(x.track.length_m)}, ${dur(x.duration_s)}`, { sticky: true })
+      .on("click", () => { history.pushState(null, "", recHref(x)); render(); })
+      .on("mouseover", () => highlight(x.path, true)).on("mouseout", () => highlight(x.path, false));
+    line.addTo(fLayer);
+    L.circleMarker(x.track.points[0], { radius: 4, color: "#fff", weight: 1.5, fillColor: x.color, fillOpacity: 1 }).addTo(fLayer);
+    F.lines[x.path] = line;
+  }
+  fLayer.addTo(fmap);
+  if (fitPending && !S.f.area && fLayer.getLayers().length) fmap.fitBounds(fLayer.getBounds(), { padding: [24, 24], maxZoom: 17 });
+  if (fitPending && S.f.area) { const [s, w, n, e] = S.f.area.split(",").map(Number); fmap.fitBounds([[s, w], [n, e]]); }
+  fitPending = false;
+}
+function highlight(path, on) {
+  const l = F.lines && F.lines[path];
+  if (l) { const sel = S.f.sel.includes(path); l.setStyle({ weight: on ? 7 : sel ? 5 : S.f.sel.length ? 2 : 3 }); if (on || sel) l.bringToFront(); }
+  $$(`#results [data-path="${CSS.escape(path)}"]`).forEach((el) => el.classList.toggle("hl", on));
+}
+function hookHover() {
+  $$("#results [data-path]").forEach((el) => {
+    el.onmouseenter = () => highlight(el.dataset.path, true);
+    el.onmouseleave = () => highlight(el.dataset.path, false);
+  });
+}
+
+/* ======================================================================
+   One recording
+   ====================================================================== */
+let R = null, rmap = null, rLayers = {}, cursor = null;
+let tSort = "est_bytes", tDir = -1, tText = "", tType = "", showOther = false, showGroupsEd = false;
+
+const backHref = () => link({ bag: null, topic: null, at: null });
+const backBar = () => `<div class="toolbar"><a class="btn back" href="${backHref()}" id="backBtn">← Back to search</a></div>`;
+function hookBack() {
+  const b = $("#backBtn");
+  if (b) b.onclick = (e) => {
+    // Came here from that search: step back in history, so Forward works too.
+    if (enteredFrom === b.getAttribute("href")) { e.preventDefault(); history.back(); }
+  };
+}
+
+async function showRecording() {
+  const view = $("#recView");
+  if (R && R.bag === S.bag && R.step === S.step && R.data) { $("#backBtn").setAttribute("href", backHref()); updateTopic(); return; }
+  R = { bag: S.bag, step: S.step };
+  view.innerHTML = backBar() + `<div class="empty"><span class="spinner"></span> Reading the index of ${esc(S.bag)}…<br><span class="note">A few seconds the first time; cached afterwards.</span></div>`;
+  hookBack();
+  $("#main").scrollTop = 0;
+  try {
+    R.data = await api(`/api/inspect?path=${encodeURIComponent(S.bag)}&step=${S.step}`);
+  } catch (e) {
+    view.innerHTML = backBar() + `<div class="err">Could not inspect ${esc(S.bag)}: ${esc(e.message)}</div>`;
+    hookBack();
+    return;
+  }
+  if (R.bag !== S.bag) return;
+  buildRecording();
+  updateTopic();
+}
+
+function buildRecording() {
+  const d = R.data, f = d.file;
+  const comp = Object.keys(f.compression).map((k) => (k === "none" ? "uncompressed" : k)).join(", ");
+  const steps = (cfg.steps || [1]).map((s) => `<option value="${s}"${s === S.step ? " selected" : ""}>${s} s</option>`).join("");
+  const main = d.gps.filter((g) => g.length_m > 1 && g.points.length).sort((a, b) => b.points.length - a.points.length)[0];
+  let sun = "";
+  if (main) {
+    const p = main.points[0], t0 = f.start_ns / 1e6;
+    const e = [sunElevation(t0, p[1], p[2]), sunElevation(t0 + f.duration_s * 500, p[1], p[2]), sunElevation(t0 + f.duration_s * 1000, p[1], p[2])];
+    sun = `<div class="stat"><b>${LIGHT.find(([k]) => k === lightOf(e[1]))[1]}</b><span>sun ${e[0].toFixed(0)}° → ${e[2].toFixed(0)}°</span></div>`;
+  }
+  const pv = (d.previews || []).filter((p) => p.file).sort((a, b) => isOther(a.topic) - isOther(b.topic));
+  $("#recView").innerHTML = `
+    <div class="toolbar">
+      <a class="btn back" href="${backHref()}" id="backBtn">← Back to search</a>
+      <h2>${esc(recLabel({ path: f.rel || S.bag, name: f.name }))}</h2><span class="grow"></span>
+      ${STATIC ? "" : `<label class="note">GPS step <select id="step">${steps}</select></label><button id="refresh" title="Ignore the cache and read the file again">Re-read</button>`}
+      <button id="copyLink2">🔗 Copy link</button>
+    </div>
+    <div class="pathline"><code id="absPath" title="Click to select">${esc(absPath(f.rel || S.bag))}</code>
+      <button id="copyPath" title="Copy the absolute path">📋 Copy path</button></div>
+    <div class="stats">
+      <div class="stat"><b>${utc(f.start_ns)}</b><span>start (UTC)</span></div>
+      <div class="stat"><b>${dur(f.duration_s)}</b><span>duration</span></div>
+      ${sun}
+      <div class="stat"><b>${main ? km(main.length_m) : "–"}</b><span>GPS path</span></div>
+      <div class="stat"><b>${bytes(f.size)}</b><span>file, ${esc(comp)}</span></div>
+      <div class="stat"><b>${d.topics.length}</b><span>topics</span></div>
+      <div class="stat"><b>${num(f.message_count)}</b><span>messages</span></div>
+    </div>
+    ${pv.length ? `<section><h3>Camera views <span class="note">one frame from the middle of each image topic; click one to inspect that topic</span></h3>
+      <div class="cams">${pv.map((p) => `<div class="cam" data-topic="${esc(p.topic)}" data-at="${p.t_s}"><img loading="lazy" src="${IMG}${esc(p.file)}" alt=""><div>${esc(p.topic)}</div></div>`).join("")}</div></section>` : ""}
+    <div class="rsplit">
+      <section id="gpsSec"></section>
+      <section id="panel"></section>
+    </div>
+    <section>
+      <h3><span class="grow">Topics <span class="note">click a row to see when it was recorded and what it contains</span></span>
+        <input id="tfilter" placeholder="Filter" value="${esc(tText)}" size="20">
+        <select id="ttype"><option value="">all types</option>${typeOptions(d)}</select>
+        <button id="editGroups" title="Which topics count as debug/intermediate (listed last)">Topic groups…</button>
+      </h3>
+      <div id="groupsEd" class="pad" ${showGroupsEd ? "" : "hidden"}></div>
+      <div style="overflow:auto"><table id="topics"></table></div>
+    </section>`;
+  hookBack();
+  if (!STATIC) {
+    $("#step").onchange = (e) => nav({ step: parseFloat(e.target.value) });
+    $("#refresh").onclick = async () => { R.data = await api(`/api/inspect?path=${encodeURIComponent(S.bag)}&step=${S.step}&refresh=1`); buildRecording(); updateTopic(); };
+  }
+  $("#copyLink2").onclick = copyLink;
+  $("#copyPath").onclick = () => copyPaths([f.rel || S.bag]);
+  $("#absPath").onclick = () => getSelection().selectAllChildren($("#absPath"));
+  $$(".cam").forEach((c) => (c.onclick = () => selectTopic(c.dataset.topic, parseFloat(c.dataset.at))));
+  $("#tfilter").oninput = (e) => { tText = e.target.value; renderTopics(); };
+  $("#ttype").onchange = (e) => { tType = e.target.value; renderTopics(); };
+  $("#editGroups").onclick = () => { showGroupsEd = !showGroupsEd; $("#groupsEd").hidden = !showGroupsEd; renderGroupsEditor(); };
+  renderGroupsEditor();
+  buildGps();
+  renderTopics();
+}
+
+function renderGroupsEditor() {
+  const el = $("#groupsEd");
+  if (!el || el.hidden) return;
+  const list = (k) => GROUPS[k].map((p) => `<span class="chip"><code>${esc(p)}</code><button data-del="${esc(k)}" data-p="${esc(p)}">×</button></span>`).join("") || '<span class="note">none</span>';
+  el.innerHTML = `
+    <div><b>Other topics</b> <span class="note">debug and intermediate outputs, listed after the sensor topics</span>
+      <div class="chips">${list("other")}</div>
+      <input id="addOther" placeholder="/lili/*  or  */debug/*  or  /exact/topic" size="28"> <button data-add="other">Add</button></div>
+    <div><b>Always main</b> <span class="note">exceptions that stay with the sensor topics</span>
+      <div class="chips">${list("main")}</div>
+      <input id="addMain" placeholder="/lili/mapping/path" size="28"> <button data-add="main">Add</button></div>
+    <div class="note" style="grid-column:1/-1">* matches any text (also across /), ? one character. ${STATIC ? "Changes are kept in this browser only." : "Changes apply to every recording and everyone using this server."}
+      The ↓ / ↑ buttons in the table add single topics here.</div>`;
+  $$("[data-del]", el).forEach((b) => (b.onclick = () => { GROUPS = { ...GROUPS, [b.dataset.del]: GROUPS[b.dataset.del].filter((p) => p !== b.dataset.p) }; saveGroups(); }));
+  $$("[data-add]", el).forEach((b) => (b.onclick = () => {
+    const k = b.dataset.add, inp = k === "other" ? $("#addOther") : $("#addMain"), v = inp.value.trim();
+    if (v && !GROUPS[k].includes(v)) { GROUPS = { ...GROUPS, [k]: [...GROUPS[k], v] }; saveGroups(); }
+  }));
+  ["#addOther", "#addMain"].forEach((id) => ($(id, el).onkeydown = (e) => { if (e.key === "Enter") $(`[data-add="${id === "#addOther" ? "other" : "main"}"]`, el).click(); }));
+}
+
+function selectTopic(topic, at) {
+  const t = R.data.topics.find((x) => x.topic === topic);
+  if (at == null || !isFinite(at)) at = t ? ((t.first_s || 0) + (t.last_s || 0)) / 2 : 0;
+  nav({ topic, at }, false);
+  $("#panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* Which time bins a topic covers; slow topics are spread over their own period. */
+function presence(t) {
+  const d = R.data, w = d.bins.width_s, n = d.bins.count, h = t.hist;
+  const per = t.rate_hz ? 1 / t.rate_hz : Infinity;
+  const k = per > w && isFinite(per) ? Math.ceil((per * 1.5) / w) : 0;
+  const p = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (h[i] > 0) for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) p[j] = 1;
+  return p;
+}
+
+function buildGps() {
+  const d = R.data, el = $("#gpsSec");
+  if (rmap) { rmap.remove(); rmap = null; }
+  rLayers = {}; cursor = null;
+  const tracks = d.gps.filter((g) => g.points.length);
+  if (!tracks.length) { el.innerHTML = '<h3>Where</h3><div class="note pad">No GPS (NavSatFix) in this recording.</div>'; return; }
+  el.innerHTML = `<h3><span class="grow">Where</span><label class="note"><input type="checkbox" id="byStatus"> colour by fix quality</label></h3>
+    <div class="gpsrow" id="gpsToggles"></div><div class="legend" id="legend" style="padding:4px 12px" hidden></div><div id="rmap"></div>`;
+  rmap = satMap("rmap");
+  const p0 = tracks[0].points[0];
+  rmap.setView([p0[1], p0[2]], 16);   // a view first: the canvas renderer needs one before drawing
+  let html = "";
+  tracks.forEach((g, i) => {
+    const moving = g.length_m > 1;
+    rLayers[i] = { g, color: COLORS[i % COLORS.length], on: moving, layer: null };
+    html += `<label><input type="checkbox" data-i="${i}" ${moving ? "checked" : ""}><span class="swatch" style="background:${COLORS[i % COLORS.length]}"></span>
+      <span class="mono">${esc(g.topic)}</span><span class="note">${km(g.length_m)}</span></label>`;
+  });
+  $("#gpsToggles").innerHTML = html;
+  $$("#gpsToggles input").forEach((cb) => (cb.onchange = () => { rLayers[cb.dataset.i].on = cb.checked; drawTracks(); }));
+  $("#byStatus").onchange = () => drawTracks();
+  drawTracks(true);
+}
+
+function drawTracks(fit = false) {
+  const d = R.data, sel = S.topic && d.topics.find((t) => t.topic === S.topic);
+  const pres = sel ? presence(sel) : null;
+  const byStatus = $("#byStatus") && $("#byStatus").checked;
+  const leg = $("#legend");
+  if (leg) {
+    leg.hidden = !(pres || byStatus);
+    leg.innerHTML = pres ? `<span><span class="swatch" style="background:#16a34a"></span> <code>${esc(sel.topic)}</code> recorded here</span><span><span class="swatch" style="background:#dc2626"></span> missing here</span><span>click the track to show that moment</span>`
+      : Object.values(STATUS).map(([n, c]) => `<span><span class="swatch" style="background:${c}"></span> ${n}</span>`).join("");
+  }
+  let bounds = null;
+  for (const l of Object.values(rLayers)) {
+    if (l.layer) { rmap.removeLayer(l.layer); l.layer = null; }
+    if (!l.on) continue;
+    const g = l.g, grp = L.featureGroup(), off = (g.start_ns - d.file.start_ns) / 1e9;
+    const pts = g.points.map((p) => [p[1], p[2]]);
+    const colorAt = (i) => {
+      const p = g.points[i];
+      if (pres) { const b = Math.min(d.bins.count - 1, Math.max(0, Math.floor((off + p[0]) / d.bins.width_s))); return pres[b] ? "#16a34a" : "#dc2626"; }
+      if (byStatus) return (STATUS[p[4]] || STATUS["-1"])[1];
+      return l.color;
+    };
+    if (pres || byStatus) {
+      let run = [pts[0]], c = colorAt(0);
+      const flush = () => run.length > 1 && L.polyline(run, { color: c, weight: 5 }).addTo(grp);
+      for (let i = 1; i < pts.length; i++) {
+        run.push(pts[i]);
+        const ci = colorAt(i);
+        if (ci !== c) { flush(); run = [pts[i]]; c = ci; }
+      }
+      flush();
+    } else L.polyline(pts, { color: l.color, weight: 3 }).addTo(grp);
+    const tip = (p) => `<b>${clock(off + p[0])}</b> into the recording<br>${p[1].toFixed(6)}, ${p[2].toFixed(6)}<br>fix: ${(STATUS[p[4]] || [p[4]])[0]}${sel ? "<br>click: show " + esc(sel.topic) + " here" : ""}`;
+    L.circleMarker(pts[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#16a34a", fillOpacity: 1 }).bindTooltip("start").addTo(grp);
+    L.circleMarker(pts[pts.length - 1], { radius: 6, color: "#fff", weight: 2, fillColor: "#111827", fillOpacity: 1 }).bindTooltip("end").addTo(grp);
+    const every = Math.max(1, Math.floor(pts.length / 600));
+    for (let i = 0; i < pts.length; i += every) {
+      const p = g.points[i];
+      L.circleMarker(pts[i], { radius: 6, stroke: false, fillOpacity: 0 }).bindTooltip(tip(p))
+        .on("click", () => { if (S.topic) nav({ at: off + p[0] }, false); }).addTo(grp);
+    }
+    grp.addTo(rmap);
+    l.layer = grp;
+    bounds = bounds ? bounds.extend(grp.getBounds()) : grp.getBounds();
+  }
+  placeCursor();
+  if (fit) {
+    if (bounds) rmap.fitBounds(bounds, { padding: [20, 20] });
+    else { const p = Object.values(rLayers)[0].g.points[0]; rmap.setView([p[1], p[2]], 17); }
+  }
+}
+function placeCursor() {
+  if (!rmap) return;
+  if (cursor) { rmap.removeLayer(cursor); cursor = null; }
+  if (!S.topic || S.at == null) return;
+  const l = Object.values(rLayers).find((l) => l.on) || Object.values(rLayers)[0];
+  if (!l) return;
+  const off = (l.g.start_ns - R.data.file.start_ns) / 1e9;
+  let best = null, bd = Infinity;
+  for (const p of l.g.points) { const dd = Math.abs(off + p[0] - S.at); if (dd < bd) { bd = dd; best = p; } }
+  if (best) cursor = L.circleMarker([best[1], best[2]], { radius: 9, color: "#fff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 })
+    .bindTooltip(clock(S.at)).addTo(rmap);
+}
+
+/* ---------- topic panel ---------- */
+let pvToken = 0;
+function updateTopic() {
+  const d = R.data, t = S.topic && d.topics.find((x) => x.topic === S.topic);
+  if (t && isOther(t.topic) && !showOther) { showOther = true; renderTopics(); }
+  $$("#topics tr[data-topic]").forEach((tr) => tr.classList.toggle("sel", tr.dataset.topic === S.topic));
+  $$(".cam").forEach((c) => c.classList.toggle("sel", c.dataset.topic === S.topic));
+  if (rmap) drawTracks();
+  const panel = $("#panel");
+  if (!t) {
+    panel.innerHTML = `<h3>Topic</h3><div class="pad note">Click a topic in the table below (or a camera view above) to see
+      when it was recorded, where on the track it is missing (the track turns green and red), and one of its messages at any moment.</div>`;
+    return;
+  }
+  const pres = presence(t), cover = pres.reduce((a, b) => a + b, 0) / pres.length;
+  const period = t.rate_hz ? 1 / t.rate_hz : null;
+  panel.innerHTML = `
+    <div class="tp-head">
+      <div style="display:flex;gap:8px;align-items:center"><span class="mono grow">${esc(t.topic)}</span>
+        <a class="btn" href="${link({ bag: null, topic: null, at: null, f: { ...FDEF, view: S.f.view, t: [t.topic] } })}" title="All recordings below this folder that have this topic">Other recordings with it</a>
+        <button id="closeTopic" title="Close">×</button></div>
+      <div class="note">${esc(t.type)} · ${num(t.count)} messages · ${t.rate_hz ? t.rate_hz.toFixed(2) + " Hz" : "–"}${t.avg_size != null ? " · " + bytes(t.avg_size) + " each" : ""}${isOther(t.topic) ? " · in “other topics”" : ""}</div>
+      <div style="margin-top:4px">Recorded from <b>${clock(t.first_s || 0)}</b> to <b>${clock(t.last_s || 0)}</b> of ${clock(d.file.duration_s)},
+        covering <b>${Math.round(cover * 100)}%</b> of the recording; longest gap <b class="${t.max_gap_s > Math.max(5, 10 * (period || 0)) ? "gapwarn" : ""}">${dur(t.max_gap_s)}</b>.</div>
+    </div>
+    <canvas id="timeline" title="Click to show that moment"></canvas>
+    <div class="pv" id="pv"></div>`;
+  $("#closeTopic").onclick = () => nav({ topic: null, at: null }, false);
+  drawTimeline(t, pres);
+  const cv = $("#timeline");
+  cv.onclick = (e) => { const r = cv.getBoundingClientRect(); nav({ at: ((e.clientX - r.left) / r.width) * d.file.duration_s }, false); };
+  cv.onmousemove = (e) => { const r = cv.getBoundingClientRect(); cv.title = clock(((e.clientX - r.left) / r.width) * d.file.duration_s) + " – click to show this moment"; };
+  showMessage(t);
+}
+
+function drawTimeline(t, pres) {
+  const d = R.data, cv = $("#timeline"), dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth || 500, H = 64, n = t.hist.length, max = Math.max(1, ...t.hist);
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const bw = W / n, top = 6, bh = 36;
+  g.fillStyle = "#f1f3f5"; g.fillRect(0, top, W, bh);
+  for (let i = 0; i < n; i++) {
+    if (!pres[i]) {
+      const inside = (i + 1) * d.bins.width_s > (t.first_s || 0) && i * d.bins.width_s < (t.last_s || 0);
+      g.fillStyle = inside ? "#fca5a5" : "#e5e7eb"; g.fillRect(i * bw, top, Math.ceil(bw), bh);
+    }
+    if (t.hist[i] > 0) {
+      const h = Math.max(3, bh * (t.hist[i] / max));
+      g.fillStyle = "#16a34a"; g.fillRect(i * bw, top + bh - h, Math.ceil(bw), h);
+    }
+  }
+  g.fillStyle = "#6b7280"; g.font = "11px system-ui"; g.textBaseline = "top";
+  const span = d.file.duration_s, stepS = [10, 30, 60, 120, 300, 600, 900, 1800, 3600].find((s) => span / s <= 8) || 7200;
+  for (let s = 0; s <= span; s += stepS) {
+    const x = (s / span) * W;
+    g.fillRect(x, top + bh, 1, 4);
+    g.fillText(clock(s), Math.min(x + 2, W - 30), top + bh + 6);
+  }
+  if (S.at != null) { g.fillStyle = "#2563eb"; g.fillRect((S.at / span) * W - 1, 0, 2, top + bh + 4); }
+}
+
+async function showMessage(t) {
+  const pv = $("#pv"), token = ++pvToken, at = S.at ?? ((t.first_s || 0) + (t.last_s || 0)) / 2;
+  const period = t.rate_hz ? 1 / t.rate_hz : 1;
+  const bar = (extra) => `<div class="pvbar"><button id="pPrev" title="Earlier message">◀</button><b>${clock(at)}</b><button id="pNext" title="Later message">▶</button>
+    <span class="note">${extra || ""}</span></div>`;
+  const hookBar = () => {
+    const stepS = Math.max(period, R.data.bins.width_s / 4);
+    if ($("#pPrev")) $("#pPrev").onclick = () => nav({ at: Math.max(0, at - stepS) }, false);
+    if ($("#pNext")) $("#pNext").onclick = () => nav({ at: Math.min(R.data.file.duration_s, at + stepS) }, false);
+  };
+  if (STATIC) {
+    const p = (R.data.previews || []).find((p) => p.topic === t.topic && p.file);
+    pv.innerHTML = p ? `<div class="note" style="margin-bottom:6px">Frame at ${clock(p.t_s)}. Other moments and other topics can be previewed with the live server (<code>bagpipe serve</code>).</div><img src="${IMG}${esc(p.file)}">`
+      : `<div class="note">Message previews need the live server (<code>bagpipe serve</code>); this snapshot holds one frame per camera.</div>`;
+    return;
+  }
+  pv.innerHTML = bar('<span class="spinner"></span> reading one message…');
+  hookBar();
+  let m;
+  try { m = await api(`/api/message?path=${encodeURIComponent(S.bag)}&topic=${encodeURIComponent(t.topic)}&at=${at}`); }
+  catch (e) { if (token === pvToken) { pv.innerHTML = bar() + `<div class="err">${esc(e.message)}</div>`; hookBar(); } return; }
+  if (token !== pvToken) return;
+  const info = `message at ${clock(m.t_s)} · ${bytes(m.size)}`;
+  let body = "";
+  if (m.kind === "image") body = `<img src="data:image/jpeg;base64,${m.jpeg}"><div class="note">${m.width}×${m.height}, ${esc(m.encoding)}</div>`;
+  else if (m.kind === "cloud") body = `<img src="data:image/jpeg;base64,${m.jpeg}"><div class="note">Top-down view around the sensor (forward = up), coloured by height;
+      ${num(m.info.valid)} of ${num(m.info.points)} points${m.info.extent_m ? ", " + m.info.extent_m + " m across" : ""}, frame ${esc(m.info.frame_id)}</div>`;
+  else if (m.kind === "fields") body = `<pre>${esc(JSON.stringify(m.fields, null, 2))}</pre>`;
+  else body = `<div class="err">${esc(m.error || "cannot show this message")}</div>`;
+  pv.innerHTML = bar(info) + body;
+  hookBar();
+}
+
+/* ---------- topic table: sensor topics first, then the others ---------- */
+function typeOptions(d) {
+  const n = {};
+  d.topics.forEach((t) => (n[t.type] = (n[t.type] || 0) + 1));
+  if (tType && !n[tType]) tType = "";
+  return Object.keys(n).sort().map((t) => `<option value="${esc(t)}"${t === tType ? " selected" : ""}>${esc(t)} (${n[t]})</option>`).join("");
+}
+const TCOLS = [["topic", "Topic"], ["type", "Type"], ["count", "Messages"], ["rate_hz", "Rate"], ["avg_size", "Avg size"], ["est_bytes", "Total"],
+  ["first_s", "First"], ["last_s", "Last"], ["max_gap_s", "Max gap"], [null, "When it was recorded"], [null, ""]];
+function renderTopics() {
+  const d = R.data, f = tText.toLowerCase();
+  const rows = d.topics.filter((t) => (!tType || t.type === tType) && (!f || t.topic.toLowerCase().includes(f) || t.type.toLowerCase().includes(f)));
+  rows.sort((a, b) => { const x = a[tSort], y = b[tSort]; return (typeof x === "string" ? x.localeCompare(y) : (x ?? -1) - (y ?? -1)) * tDir; });
+  const main = rows.filter((t) => !isOther(t.topic)), other = rows.filter((t) => isOther(t.topic));
+  const open = showOther || !!f;
+  const row = (t, oth) => {
+    const period = t.rate_hz ? 1 / t.rate_hz : Infinity, bad = t.count > 2 && t.max_gap_s > Math.max(5, 10 * period);
+    return `<tr class="click${t.topic === S.topic ? " sel" : ""}${oth ? " other" : ""}" data-topic="${esc(t.topic)}">
+      <td class="tl mono">${esc(t.topic)}</td><td class="tl type" title="${esc(t.type)}">${esc(t.type)}</td>
+      <td>${num(t.count)}</td><td>${t.rate_hz ? t.rate_hz.toFixed(t.rate_hz < 10 ? 2 : 1) + " Hz" : "–"}</td>
+      <td>${t.avg_size != null ? bytes(t.avg_size) : "–"}</td><td>${t.est_bytes != null ? bytes(t.est_bytes) : "–"}</td>
+      <td>${t.first_s != null ? clock(t.first_s) : "–"}</td><td>${t.last_s != null ? clock(t.last_s) : "–"}</td>
+      <td class="${bad ? "gapwarn" : ""}">${dur(t.max_gap_s)}</td>
+      <td style="padding:2px 8px"><canvas width="200" height="20" data-i="${d.topics.indexOf(t)}"></canvas></td>
+      <td><button class="mini" data-move="${oth ? "main" : "other"}" data-t="${esc(t.topic)}"
+        title="${oth ? "Move to the sensor/main topics" : "Move to other topics (debug, intermediate)"} – for all recordings">${oth ? "↑ main" : "↓ other"}</button></td></tr>`;
+  };
+  $("#topics").innerHTML = "<tr>" + TCOLS.map(([k, n], i) => `<th data-k="${k || ""}" class="${i < 2 ? "tl" : ""}">${n}${k && k === tSort ? (tDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>" +
+    `<tr class="grp" id="grpMain"><td colspan="11" class="tl"><b>Sensor and main topics</b> (${main.length})</td></tr>` +
+    main.map((t) => row(t, false)).join("") +
+    (other.length ? `<tr class="grp" id="grpOther"><td colspan="11" class="tl">${open ? "▾" : "▸"} <b>Other topics</b> (${other.length}): debug and intermediate outputs, matching ${GROUPS.other.map((p) => `<code>${esc(p)}</code>`).join(", ") || "–"} · click to ${open ? "hide" : "show"}</td></tr>` +
+      (open ? other.map((t) => row(t, true)).join("") : "") : "");
+  $$("#topics th").forEach((th) => (th.onclick = () => {
+    if (!th.dataset.k) return;
+    if (tSort === th.dataset.k) tDir = -tDir; else { tSort = th.dataset.k; tDir = ["topic", "type", "first_s"].includes(tSort) ? 1 : -1; }
+    renderTopics();
+  }));
+  if ($("#grpOther")) $("#grpOther").onclick = () => { showOther = !showOther; renderTopics(); };
+  $$("#topics tr[data-topic]").forEach((tr) => (tr.onclick = (e) => { if (!e.target.closest("button")) selectTopic(tr.dataset.topic, null); }));
+  $$("#topics [data-move]").forEach((b) => (b.onclick = () => moveTopic(b.dataset.t, b.dataset.move)));
+  $$("#topics canvas").forEach((c) => miniSpread(c, d.topics[c.dataset.i]));
+}
+function miniSpread(c, t) {
+  const dpr = window.devicePixelRatio || 1, W = 200, H = 20;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+  const g = c.getContext("2d"); g.scale(dpr, dpr);
+  g.fillStyle = "#f1f3f5"; g.fillRect(0, 0, W, H);
+  const pres = presence(t), n = t.hist.length, bw = W / n, max = Math.max(1, ...t.hist), d = R.data;
+  for (let i = 0; i < n; i++) {
+    if (!pres[i] && (i + 1) * d.bins.width_s > (t.first_s || 0) && i * d.bins.width_s < (t.last_s || 0)) { g.fillStyle = "#fca5a5"; g.fillRect(i * bw, 0, Math.ceil(bw), H); }
+    if (t.hist[i] > 0) { const h = Math.max(2, (H - 2) * (t.hist[i] / max)); g.fillStyle = "#3b82f6"; g.fillRect(i * bw, H - h, Math.ceil(bw), h); }
+  }
+}
+
+/* ======================================================================
+   Start
+   ====================================================================== */
+(async () => {
+  try { cfg = await api("/api/config"); }
+  catch (e) { $("#msgView").innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  loadGroups();
+  showStaticBanner();
+  render();
+})();
+</script>
+</body>
+</html>

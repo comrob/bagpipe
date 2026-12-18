@@ -58,7 +58,7 @@ _bagpipe() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
 
     if (( COMP_CWORD == 1 )); then
-        COMPREPLY=( $(compgen -W "convert extract plugins shell info update help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "convert extract inspect serve publish plugins shell info update help" -- "$cur") )
         return
     fi
 
@@ -69,6 +69,33 @@ _bagpipe() {
             ;;
         extract)
             _bagpipe_extract_args "$cur" "$prev"
+            ;;
+        inspect)
+            case "$prev" in
+                --json) COMPREPLY=( $(compgen -f -- "$cur") ); compopt -o filenames 2>/dev/null; return ;;
+                --step) COMPREPLY=( $(compgen -W "0.2 0.5 1 2 5 10" -- "$cur") ); return ;;
+            esac
+            if [[ "$cur" == -* ]]; then
+                COMPREPLY=( $(compgen -W "--step --json --refresh --help" -- "$cur") )
+            else
+                COMPREPLY=( $(compgen -f -X '!*.mcap' -- "$cur") $(compgen -d -- "$cur") )
+                compopt -o filenames 2>/dev/null
+            fi
+            ;;
+        serve)
+            case "$prev" in
+                --root) COMPREPLY=( $(compgen -d -- "$cur") ); compopt -o filenames 2>/dev/null; return ;;
+                --host) COMPREPLY=( $(compgen -W "127.0.0.1 0.0.0.0" -- "$cur") ); return ;;
+                --port) COMPREPLY=(); return ;;
+            esac
+            COMPREPLY=( $(compgen -W "--root --host --port --help" -- "$cur") )
+            ;;
+        publish)
+            if [[ "$prev" == --out ]] || [[ "$cur" != -* ]]; then
+                COMPREPLY=( $(compgen -d -- "$cur") ); compopt -o filenames 2>/dev/null
+            else
+                COMPREPLY=( $(compgen -W "--out --depth --only-inspected --jobs --help" -- "$cur") )
+            fi
             ;;
         shell)
             COMPREPLY=( $(compgen -d -- "$cur") )

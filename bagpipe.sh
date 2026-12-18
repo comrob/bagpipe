@@ -29,6 +29,9 @@ ${BP_BOLD}Usage:${BP_OFF}
 ${BP_BOLD}Commands:${BP_OFF}
   convert <input> [opts]   Convert ROS1 .bag files to ROS2 .mcap
   extract <config.yaml>    Copy selected topics out of a large .mcap (resumable)
+  inspect <bag.mcap>       Topics, rates, sizes, gaps and GPS track, from the index only
+  serve [--root DIR]       Web page for browsing and inspecting recordings
+  publish <folder>         Write that page as a static snapshot into the folder
   plugins                  List available plugins and their configuration
   shell                    Open a shell in the container, in the current directory
   info                     Show version, paths, image and update status
@@ -37,7 +40,6 @@ ${BP_BOLD}Commands:${BP_OFF}
 
 ${BP_BOLD}Planned:${BP_OFF}
   run <pipeline> <input>   Run a named bag-to-bag pipeline
-  inspect <bag>            Summarize topics, types and duration
 
 ${BP_BOLD}Environment:${BP_OFF}
   BAGPIPE_NO_UPDATE_CHECK=1   Disable the update notice
@@ -82,11 +84,14 @@ main() {
     case "$cmd" in
         convert)        bp_cmd_convert "$@" || status=$? ;;
         extract)        bp_cmd_extract "$@" || status=$? ;;
+        inspect)        bp_cmd_inspect "$@" || status=$? ;;
+        serve)          bp_cmd_serve "$@" || status=$? ;;
+        publish)        bp_run_bagpipe publish "$@" || status=$? ;;
         plugins)        bp_cmd_plugins "$@" || status=$? ;;
         shell)          bp_cmd_shell "$@" || status=$? ;;
         info)           bp_cmd_info "$@" || status=$? ;;
         update)         bp_cmd_update "$@" || status=$? ;;
-        run|inspect)    bp_planned "$cmd" || status=$? ;;
+        run)            bp_planned "$cmd" || status=$? ;;
         help|-h|--help) bp_usage ;;
         --version)      printf 'bagpipe %s\n' "$BP_VERSION" ;;
         *)

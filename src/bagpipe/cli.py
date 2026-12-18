@@ -12,6 +12,9 @@ from . import __version__
 COMMANDS = {
     "convert": ("bagpipe.convert.converter", "Convert ROS1 .bag files to ROS2 .mcap"),
     "extract": ("bagpipe.extract.run", "Copy selected topics out of a large .mcap, resumably"),
+    "inspect": ("bagpipe.inspect.cli", "Summarize a .mcap: topics, rates, sizes, gaps, GPS track"),
+    "serve": ("bagpipe.inspect.server", "Web page for browsing and inspecting recordings"),
+    "publish": ("bagpipe.inspect.publish", "Write the inspection page as a static snapshot into a folder"),
 }
 
 

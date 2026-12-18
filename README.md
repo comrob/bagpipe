@@ -87,15 +87,16 @@ names, the flags of each command, and `.bag` files and folders.
 | --- | --- |
 | `bagpipe convert <input> [opts]` | Convert ROS 1 `.bag` files to ROS 2 `.mcap` |
 | `bagpipe extract <config.yaml>` | Copy selected topics out of a large `.mcap` (resumable, reuses earlier extracts) |
+| `bagpipe inspect <bag.mcap>` | Topics, rates, sizes, gaps and GPS track, read from the index only |
+| `bagpipe serve [--root DIR]` | Web page for browsing a dataset tree and inspecting recordings |
 | `bagpipe plugins` | List available plugins and whether they are configured |
 | `bagpipe shell` | Open a shell in the container, in the current directory |
 | `bagpipe info` | Version, paths, image digest and update status |
 | `bagpipe update` | Pull the latest code **and** container image |
 | `bagpipe help` | Command list |
 
-`run <pipeline> <input>` and `inspect <bag>` are reserved for the general
-pipeline work described in the roadmap; they are recognized but not yet
-implemented.
+`run <pipeline> <input>` is reserved for the general pipeline work described in
+the roadmap; it is recognized but not yet implemented.
 
 ### Usage
 
@@ -174,6 +175,72 @@ be read whole, so from a recording whose chunks mix all topics, even a few
 small topics usually mean reading most of the file; the plan step warns with
 the amount before copying starts. Extracts made by bagpipe don't have that
 problem: picking `/tf` and `/imu/data` out of a 561 MB extract reads 0.2 MB.
+
+### Inspecting recordings
+
+`bagpipe inspect` summarizes a `.mcap` (or a rosbag2 folder holding one)
+without reading its messages: per topic it shows the message count, rate,
+average size, estimated total, first and last message, the longest gap, and how
+the messages spread over the recording. NavSatFix topics are sampled into a GPS
+track, one fix every `--step` seconds (default 1). Everything comes from the
+file's summary and message indexes plus one small read per GPS sample, so a
+400 GB recording on the network share takes about 5–10 s the first time.
+Results are cached in `~/.cache/bagpipe/inspect` (`$BAGPIPE_CACHE` to move it)
+and invalidated when the file changes.
+
+```bash
+bagpipe inspect /path/to/recording            # table in the terminal
+bagpipe inspect /path/to/recording --json r.json
+```
+
+`bagpipe serve` puts the same on a web page:
+
+```bash
+bagpipe serve --root /path/to/datasets        # then open http://127.0.0.1:8765
+```
+
+* **Folder browser.** Each folder shows how many recordings and media files it
+  holds and how many are already inspected.
+* **Finder.** All recordings below a folder, as cards or a table, with their GPS
+  tracks on one satellite map. Filter by sensor (camera, thermal, LiDAR, GNSS,
+  ...), by light (day, low sun, twilight, dark — from the sun's position at the
+  recording's place and time), by path length, duration and date, by map area,
+  or by typing topic names and message types (names and types are OR-ed). Tick
+  recordings to compare only those, and copy their absolute paths to share
+  them. Every search is a link: the URL holds the filters, and Back works.
+* **Recording page.** The GPS track, one frame from the middle of every camera
+  topic, and the topic table. Selecting a topic shows when it was recorded
+  (the track turns green where it is present, red where it is missing) and a
+  preview of its message at any moment: images, point clouds seen from above,
+  or the decoded fields of other types.
+* **Topic groups.** Sensor topics are listed first; topics matching the "other"
+  patterns (by default `/lili/*`) are listed after them. The page edits the
+  patterns, which are stored in `~/.config/bagpipe/topic_groups.json`.
+* **Media.** Videos and photos next to the recordings (e.g. GoPro or screencast
+  folders) are listed with thumbnails and play in the page. Thumbnails need
+  `ffmpeg`.
+
+The server only lists folders and reads indexes under `--root`, never writes
+there, and refuses paths outside it. It listens on 127.0.0.1 by default; use
+`--host 0.0.0.0` to make it reachable from other machines, and keep in mind
+that it has no authentication. The satellite imagery is loaded by the browser
+from Esri. Statistics come from the index, so their time resolution is one
+chunk (about a second in typical recordings), and sizes are sampled estimates.
+
+`bagpipe publish` writes the same page as a static snapshot into a folder, so
+anyone who has that folder mounted can open it without a server:
+
+```bash
+bagpipe publish /path/to/datasets/campaign     # writes explorer.html and _inspect/ there
+bagpipe publish /path/to/campaign --out /writable/folder
+```
+
+Recordings not inspected yet are inspected first (only their indexes, plus one
+frame per camera). Re-run the command to refresh the snapshot: the page shows a
+banner with the snapshot's date and the exact command that regenerates it.
+The snapshot cannot scrub through a topic or play videos, only show the stored
+camera frames and thumbnails; its links and paths work for whoever has the
+share mounted at the same path.
 
 ### Staying up to date
 
@@ -405,6 +472,8 @@ src/bagpipe/                Python package, run as `python -m bagpipe <command>`
     sources.py              network reads (coalesced, prefetched), local extracts
   convert/                  `bagpipe convert` (ROS 1 -> ROS 2), system plugins
   extract/                  `bagpipe extract`: config, reuse, copy loop
+  inspect/                  `bagpipe inspect` and `bagpipe serve`: index-only
+                            statistics, GPS sampling, result cache, web page
 src/plugins/, plugins.yaml  user plugins and their configuration
 configs/extract/            extraction configs
 ```
@@ -433,8 +502,7 @@ fallback), so `uv run python -m bagpipe ...` in the checkout is equivalent.
   processing is not tied to the conversion step. The verb is reserved in the
   dispatcher and the wrapper no longer rewrites arguments, so this needs only a
   Python-side pipeline runner.
-* **`bagpipe inspect <bag>`:** Summarize topics, types, message counts and
-  duration without converting. Also reserved in the dispatcher.
+* **`bagpipe inspect` for ROS 1 `.bag` files:** only `.mcap` is supported.
 * **MCAP-to-MCAP Tooling:** Generalize the architecture to support MCAP-to-MCAP manipulation. This would allow using the plugin system (filtering, anonymization) on native ROS 2 data, not just during conversion.
 
 ### Completed

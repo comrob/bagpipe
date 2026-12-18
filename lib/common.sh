@@ -118,6 +118,7 @@ bp_run_in_container() {
         -w "$workdir" \
         -e HOME="$HOME" \
         -e PYTHONPATH="$BP_REPO/src" \
+        ${BP_RUN_FLAGS[@]+"${BP_RUN_FLAGS[@]}"} \
         bagpipe \
         "$@"
 }
